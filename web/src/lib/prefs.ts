@@ -1,0 +1,51 @@
+export const THUMB_COLS_KEY = "paper-pavilion:thumb-cols"
+export const ALL_BOOKS_VIEW_KEY = "paper-pavilion:all-books-view"
+
+export type ThumbCols = 6 | 8 | 10
+export const THUMB_COL_OPTIONS: readonly ThumbCols[] = [6, 8, 10]
+export const DEFAULT_THUMB_COLS: ThumbCols = 8
+
+export type AllBooksView = "grid" | "list"
+export const DEFAULT_ALL_BOOKS_VIEW: AllBooksView = "grid"
+
+export function parseThumbCols(raw: string | null | undefined): ThumbCols {
+  const value = Number(raw)
+  return value === 6 || value === 8 || value === 10 ? value : DEFAULT_THUMB_COLS
+}
+
+export function parseAllBooksView(raw: string | null | undefined): AllBooksView {
+  return raw === "list" ? "list" : DEFAULT_ALL_BOOKS_VIEW
+}
+
+export function readThumbCols(): ThumbCols {
+  try {
+    return parseThumbCols(window.localStorage.getItem(THUMB_COLS_KEY))
+  } catch {
+    // Private mode may reject reads; fall back to the default density.
+    return DEFAULT_THUMB_COLS
+  }
+}
+
+export function saveThumbCols(cols: ThumbCols) {
+  try {
+    window.localStorage.setItem(THUMB_COLS_KEY, String(cols))
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
+
+export function readAllBooksView(): AllBooksView {
+  try {
+    return parseAllBooksView(window.localStorage.getItem(ALL_BOOKS_VIEW_KEY))
+  } catch {
+    return DEFAULT_ALL_BOOKS_VIEW
+  }
+}
+
+export function saveAllBooksView(view: AllBooksView) {
+  try {
+    window.localStorage.setItem(ALL_BOOKS_VIEW_KEY, view)
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
