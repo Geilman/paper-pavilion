@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useOutletContext } from "react-router-dom"
 import { ApiError, coverUrl, fetchBooks, type Book } from "../api/client"
 import BookCard, { RatingStars } from "../components/BookCard"
+import { authorPath } from "../lib/authors"
 import type { BooksOutletContext } from "../lib/layout"
 import {
   ALL_FILTER,
@@ -640,7 +641,12 @@ function BookRow({ book }: { book: Book }) {
         </Link>
       </th>
       <td className="px-3 py-2.5 text-ink-soft">
-        <span className="block max-w-[10rem] truncate">{book.author || "未知作者"}</span>
+        <Link
+          to={authorPath(book.author)}
+          className="block max-w-[10rem] truncate transition hover:text-seal hover:underline"
+        >
+          {book.author || "未知作者"}
+        </Link>
       </td>
       <td className="whitespace-nowrap px-3 py-2.5">
         <div className="flex items-center gap-1.5">

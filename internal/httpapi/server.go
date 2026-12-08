@@ -84,6 +84,7 @@ func New(d Deps) http.Handler {
 			api.Delete("/books/{id}/bookmarks/{bookmarkId}", d.deleteBookmark)
 			api.Put("/books/{id}/direction", d.setDirection)
 			api.Get("/authors", d.listAuthors)
+			api.Get("/authors/{name}", d.getAuthor)
 			api.Get("/history", d.listHistory)
 			api.Get("/continue", d.listContinue)
 			api.Get("/trash", d.listTrash)

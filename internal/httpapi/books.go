@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -17,6 +18,7 @@ type bookDTO struct {
 	ID                    int64     `json:"id"`
 	Filename              string    `json:"filename"`
 	Title                 string    `json:"title"`
+	EnglishTitle          string    `json:"englishTitle"`
 	TitleOverride         string    `json:"titleOverride"`
 	Author                string    `json:"author"`
 	AuthorOverride        string    `json:"authorOverride"`
@@ -42,6 +44,7 @@ func toBookDTO(r library.Resolved) bookDTO {
 		ID:                    r.Book.ID,
 		Filename:              r.Book.Filename,
 		Title:                 r.Title,
+		EnglishTitle:          r.EnglishTitle,
 		TitleOverride:         r.Meta.Title,
 		Author:                r.Author,
 		AuthorOverride:        r.Meta.Author,
@@ -118,4 +121,60 @@ func (d Deps) listAuthors(w http.ResponseWriter, r *http.Request) {
 		return authors[i].Name < authors[j].Name
 	})
 	writeJSON(w, http.StatusOK, map[string]any{"authors": authors})
+}
+
+type authorDetailDTO struct {
+	Name         string    `json:"name"`
+	EnglishName  string    `json:"englishName"`
+	JapaneseName string    `json:"japaneseName"`
+	Aliases      []string  `json:"aliases"`
+	Count        int       `json:"count"`
+	Books        []bookDTO `json:"books"`
+}
+
+func (d Deps) getAuthor(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(chi.URLParam(r, "name"))
+	if name == "" {
+		writeError(w, http.StatusBadRequest, "bad_request", "作者名称不能为空")
+		return
+	}
+	books, err := d.Store.ListBooks(r.Context(), store.BookFilter{})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	snapshot := d.Library.Snapshot()
+	canonical := snapshot.CanonicalAuthor(name)
+	info := snapshot.Authors[canonical]
+	out := make([]bookDTO, 0)
+	for _, b := range books {
+		resolved := library.Resolve(b, snapshot)
+		if resolved.Author == canonical {
+			out = append(out, toBookDTO(resolved))
+		}
+	}
+	if len(out) == 0 {
+		if _, exists := snapshot.Authors[canonical]; !exists {
+			writeError(w, http.StatusNotFound, "author_not_found", "作者不存在")
+			return
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Title != out[j].Title {
+			return out[i].Title < out[j].Title
+		}
+		return out[i].ID < out[j].ID
+	})
+	aliases := info.Aliases
+	if aliases == nil {
+		aliases = []string{}
+	}
+	writeJSON(w, http.StatusOK, authorDetailDTO{
+		Name:         canonical,
+		EnglishName:  info.EnglishName,
+		JapaneseName: info.JapaneseName,
+		Aliases:      aliases,
+		Count:        len(out),
+		Books:        out,
+	})
 }

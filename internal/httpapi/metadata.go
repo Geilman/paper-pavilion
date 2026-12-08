@@ -10,12 +10,13 @@ import (
 )
 
 type metadataPatch struct {
-	Title     *string   `json:"title"`
-	Author    *string   `json:"author"`
-	Tags      *[]string `json:"tags"`
-	Rating    *int      `json:"rating"`
-	Direction *string   `json:"direction"`
-	Note      *string   `json:"note"`
+	Title        *string   `json:"title"`
+	EnglishTitle *string   `json:"englishTitle"`
+	Author       *string   `json:"author"`
+	Tags         *[]string `json:"tags"`
+	Rating       *int      `json:"rating"`
+	Direction    *string   `json:"direction"`
+	Note         *string   `json:"note"`
 }
 
 // updateBookMetadata writes user-editable fields to library.yaml. Empty
@@ -55,6 +56,9 @@ func (d Deps) updateBookMetadata(w http.ResponseWriter, r *http.Request) {
 	err = d.Library.UpdateBook(book.Filename, func(meta *library.BookMeta) {
 		if patch.Title != nil {
 			meta.Title = strings.TrimSpace(*patch.Title)
+		}
+		if patch.EnglishTitle != nil {
+			meta.EnglishTitle = strings.TrimSpace(*patch.EnglishTitle)
 		}
 		if patch.Author != nil {
 			meta.Author = strings.TrimSpace(*patch.Author)

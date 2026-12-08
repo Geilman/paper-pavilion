@@ -28,6 +28,7 @@ import {
   saveThumbCols,
   type ThumbCols,
 } from "../lib/prefs"
+import { authorPath } from "../lib/authors"
 import { formatBytes, formatDate, initialOf } from "../lib/utils"
 import {
   pageBaseName,
@@ -46,6 +47,7 @@ const THUMB_GRID: Record<ThumbCols, string> = {
 
 type EditForm = {
   title: string
+  englishTitle: string
   author: string
   tags: string
   rating: number
@@ -132,6 +134,7 @@ export default function BookDetail() {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<EditForm>({
     title: "",
+    englishTitle: "",
     author: "",
     tags: "",
     rating: 0,
@@ -177,6 +180,7 @@ export default function BookDetail() {
   const beginEdit = (source: Book) => {
     setForm({
       title: source.titleOverride,
+      englishTitle: source.englishTitle,
       author: source.authorOverride,
       tags: source.tags.join(", "),
       rating: source.rating,
@@ -195,6 +199,7 @@ export default function BookDetail() {
     try {
       await metadataMutation.mutateAsync({
         title: form.title.trim(),
+        englishTitle: form.englishTitle.trim(),
         author: form.author.trim(),
         tags,
         rating: form.rating,
@@ -332,10 +337,6 @@ export default function BookDetail() {
 
   return (
     <div className="space-y-8">
-      <Link to="/" className="text-sm text-ink-soft transition hover:text-ink">
-        ← 全部漫画
-      </Link>
-
       <section className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="space-y-3">
           <div
@@ -386,11 +387,20 @@ export default function BookDetail() {
         </div>
 
         <div className="min-w-0">
-          <p className="text-xs uppercase tracking-[0.24em] text-ink-soft/70">漫画详情</p>
-          <h1 className="mt-2 break-words font-serif text-2xl font-semibold leading-tight sm:text-3xl">
+          <h1 className="break-words font-serif text-2xl font-semibold leading-tight sm:text-3xl">
             {title}
           </h1>
-          <p className="mt-2 text-sm text-ink-soft">{book.author || "未知作者"}</p>
+          {book.englishTitle && (
+            <p className="mt-1 font-serif text-base italic text-ink-soft">{book.englishTitle}</p>
+          )}
+          <p className="mt-2 text-sm text-ink-soft">
+            <Link
+              to={authorPath(book.author)}
+              className="transition hover:text-seal hover:underline"
+            >
+              {book.author || "未知作者"}
+            </Link>
+          </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <RatingInput
@@ -449,13 +459,9 @@ export default function BookDetail() {
           <p className="mt-1.5 text-[11px] text-ink-soft/65">点击星星评分，再点一次可取消。</p>
 
           <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+            <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
             <InfoRow label="页数" value={`${book.pageCount} 页`} />
             <InfoRow label="文件大小" value={formatBytes(book.size)} />
-            <InfoRow
-              label="阅读方向"
-              value={book.direction === "rtl" ? "从右向左" : "从左向右"}
-            />
-            <InfoRow label="评分" value={book.rating > 0 ? `${book.rating} / 5` : "未评分"} />
             <InfoRow
               label="阅读进度"
               value={
@@ -494,6 +500,15 @@ export default function BookDetail() {
                     value={form.author}
                     onChange={(event) => setForm({ ...form, author: event.target.value })}
                     placeholder="留空则从文件名解析"
+                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                  />
+                </label>
+                <label className="block text-sm sm:col-span-2">
+                  <span className="text-ink-soft">英文标题</span>
+                  <input
+                    value={form.englishTitle}
+                    onChange={(event) => setForm({ ...form, englishTitle: event.target.value })}
+                    placeholder="可选，例如：A Silent Voice"
                     className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
                   />
                 </label>
@@ -900,7 +915,6 @@ function InfoRow({ label, value, mono = false }: { label: string; value: string;
 function DetailLoading() {
   return (
     <div className="space-y-6">
-      <div className="h-4 w-24 animate-pulse rounded bg-paper-deep/70" />
       <div className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="aspect-[3/4] animate-pulse rounded-xl bg-paper-deep/70" />
         <div className="space-y-3">

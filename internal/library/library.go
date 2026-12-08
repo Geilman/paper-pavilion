@@ -25,6 +25,7 @@ var ErrMetadataExists = errors.New("目标书名已有元数据")
 // BookMeta is the user-editable metadata for one archive.
 type BookMeta struct {
 	Title                 string         `yaml:"title,omitempty"`
+	EnglishTitle          string         `yaml:"english_title,omitempty"`
 	TitleAliases          []string       `yaml:"title_aliases,omitempty"`
 	Author                string         `yaml:"author,omitempty"`
 	Tags                  []string       `yaml:"tags,omitempty"`
@@ -38,8 +39,10 @@ type BookMeta struct {
 
 // AuthorInfo maps aliases to one canonical author name.
 type AuthorInfo struct {
-	Aliases []string       `yaml:"aliases,omitempty"`
-	Extra   map[string]any `yaml:",inline"`
+	EnglishName  string         `yaml:"english_name,omitempty"`
+	JapaneseName string         `yaml:"japanese_name,omitempty"`
+	Aliases      []string       `yaml:"aliases,omitempty"`
+	Extra        map[string]any `yaml:",inline"`
 }
 
 // Defaults holds library-wide defaults stored in YAML.
@@ -297,6 +300,7 @@ type Resolved struct {
 	Book                  model.Book
 	Meta                  BookMeta
 	Title                 string
+	EnglishTitle          string
 	Author                string
 	Direction             string
 	DoublePageCoverSingle bool
@@ -337,6 +341,7 @@ func Resolve(b model.Book, d Data) Resolved {
 		Book:                  b,
 		Meta:                  meta,
 		Title:                 title,
+		EnglishTitle:          meta.EnglishTitle,
 		Author:                author,
 		Direction:             dir,
 		DoublePageCoverSingle: doubleCoverSingle,
@@ -376,7 +381,11 @@ func cloneData(d Data) Data {
 	if d.Authors != nil {
 		out.Authors = make(map[string]AuthorInfo, len(d.Authors))
 		for k, v := range d.Authors {
-			clone := AuthorInfo{Aliases: append([]string(nil), v.Aliases...)}
+			clone := AuthorInfo{
+				EnglishName:  v.EnglishName,
+				JapaneseName: v.JapaneseName,
+				Aliases:      append([]string(nil), v.Aliases...),
+			}
 			clone.Extra = cloneAnyMap(v.Extra)
 			out.Authors[k] = clone
 		}
@@ -399,6 +408,7 @@ func cloneDefaults(d Defaults) Defaults {
 func cloneBookMeta(m BookMeta) BookMeta {
 	out := BookMeta{
 		Title:            m.Title,
+		EnglishTitle:     m.EnglishTitle,
 		TitleAliases:     append([]string(nil), m.TitleAliases...),
 		Author:           m.Author,
 		Tags:             append([]string(nil), m.Tags...),

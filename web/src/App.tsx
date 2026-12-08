@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom"
 import AuthGate from "./components/AuthGate"
 import Layout from "./components/Layout"
 import AllBooks from "./pages/AllBooks"
+import AuthorDetail from "./pages/AuthorDetail"
 import BookDetail from "./pages/BookDetail"
 import Reader from "./pages/Reader"
 import Settings from "./pages/Settings"
@@ -44,6 +45,7 @@ export default function App() {
             <Route index element={<AllBooks />} />
             <Route path="books" element={<Navigate to="/" replace />} />
             <Route path="books/:id" element={<BookDetail />} />
+            <Route path="authors/:name" element={<AuthorDetail />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>

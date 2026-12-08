@@ -6,6 +6,7 @@ export type Book = {
   id: number
   filename: string
   title: string
+  englishTitle: string
   titleOverride: string
   author: string
   authorOverride: string
@@ -119,6 +120,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   not_initialized: "尚未设置密码",
   already_initialized: "已完成初始化",
   bad_origin: "请求来源不合法",
+  author_not_found: "作者不存在",
 }
 
 function humanize(code: string, fallback: string): string {
@@ -173,6 +175,7 @@ export async function fetchBook(id: number): Promise<Book> {
 
 export type BookMetadataPatch = {
   title?: string
+  englishTitle?: string
   author?: string
   tags?: string[]
   rating?: number
@@ -186,6 +189,19 @@ export async function updateBookMetadata(id: number, patch: BookMetadataPatch): 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),
   })
+}
+
+export type AuthorProfile = {
+  name: string
+  englishName: string
+  japaneseName: string
+  aliases: string[]
+  count: number
+  books: Book[]
+}
+
+export async function fetchAuthor(name: string): Promise<AuthorProfile> {
+  return request<AuthorProfile>(`/authors/${encodeURIComponent(name)}`)
 }
 
 export async function fetchAuthors(): Promise<AuthorCount[]> {

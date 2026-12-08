@@ -20,6 +20,7 @@ function book(overrides: Partial<Book>): Book {
     id: 1,
     filename: "book.zip",
     title: "标题",
+    englishTitle: "",
     titleOverride: "",
     author: "",
     authorOverride: "",

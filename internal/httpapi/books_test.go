@@ -75,15 +75,16 @@ func doRequest(t *testing.T, h http.Handler, method, path string) *httptest.Resp
 }
 
 type bookJSON struct {
-	ID        int64    `json:"id"`
-	Filename  string   `json:"filename"`
-	Title     string   `json:"title"`
-	Author    string   `json:"author"`
-	Tags      []string `json:"tags"`
-	Rating    int      `json:"rating"`
-	PageCount int      `json:"pageCount"`
-	Direction string   `json:"direction"`
-	Missing   bool     `json:"missing"`
+	ID           int64    `json:"id"`
+	Filename     string   `json:"filename"`
+	Title        string   `json:"title"`
+	EnglishTitle string   `json:"englishTitle"`
+	Author       string   `json:"author"`
+	Tags         []string `json:"tags"`
+	Rating       int      `json:"rating"`
+	PageCount    int      `json:"pageCount"`
+	Direction    string   `json:"direction"`
+	Missing      bool     `json:"missing"`
 }
 
 func TestListBooksAppliesLibraryMetadata(t *testing.T) {
@@ -196,6 +197,93 @@ books:
 	}
 	if body.Authors[1].Name != "Bob" || body.Authors[1].Count != 2 {
 		t.Fatalf("second = %+v", body.Authors[1])
+	}
+}
+
+func TestGetAuthorDetail(t *testing.T) {
+	d := newTestDeps(t, `
+version: 1
+authors:
+  "Alice":
+    english_name: Alice Liddell
+    japanese_name: アリス
+    aliases: ["alice-alias"]
+books:
+  "A.zip": {author: alice-alias}
+  "B.zip": {author: Alice}
+  "C.zip": {author: Bob}
+`)
+	insertBook(t, d.Store, "A.zip", "Alpha", "解析", 1)
+	insertBook(t, d.Store, "B.zip", "Beta", "解析", 1)
+	insertBook(t, d.Store, "C.zip", "Gamma", "解析", 1)
+	h := New(d)
+
+	for _, name := range []string{"Alice", "alice-alias"} {
+		rec := doRequest(t, h, http.MethodGet, "/api/authors/"+name)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d; body=%s", name, rec.Code, rec.Body.String())
+		}
+		var body struct {
+			Name         string     `json:"name"`
+			EnglishName  string     `json:"englishName"`
+			JapaneseName string     `json:"japaneseName"`
+			Aliases      []string   `json:"aliases"`
+			Count        int        `json:"count"`
+			Books        []bookJSON `json:"books"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Name != "Alice" || body.EnglishName != "Alice Liddell" ||
+			body.JapaneseName != "アリス" || body.Count != 2 || len(body.Books) != 2 {
+			t.Fatalf("%s author = %+v", name, body)
+		}
+		if len(body.Aliases) != 1 || body.Aliases[0] != "alice-alias" {
+			t.Fatalf("%s aliases = %+v", name, body.Aliases)
+		}
+		if body.Books[0].Title != "Alpha" || body.Books[1].Title != "Beta" {
+			t.Fatalf("%s books = %+v", name, body.Books)
+		}
+	}
+
+	rec := doRequest(t, h, http.MethodGet, "/api/authors/Nobody")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown author status = %d, want 404", rec.Code)
+	}
+}
+
+func TestBookEnglishTitle(t *testing.T) {
+	d := newTestDeps(t, `
+version: 1
+books:
+  "A.zip":
+    english_title: The English Title
+`)
+	book := insertBook(t, d.Store, "A.zip", "中文标题", "作者", 1)
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/books/"+itoa64(book.ID))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var got bookJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.EnglishTitle != "The English Title" {
+		t.Fatalf("englishTitle = %q", got.EnglishTitle)
+	}
+
+	rec = doJSON(t, h, http.MethodPatch, "/api/books/"+itoa64(book.ID)+"/metadata",
+		`{"englishTitle":"  New English Title  "}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.EnglishTitle != "New English Title" {
+		t.Fatalf("patched englishTitle = %q", got.EnglishTitle)
 	}
 }
 

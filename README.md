@@ -2,7 +2,7 @@
 
 运行在 NAS Docker 中的 ZIP 漫画库与阅读器。把漫画压缩包放进一个目录，纸间阁负责扫描、整理书目、记录阅读进度，并在浏览器里直接阅读。
 
-当前进度：**M4（打磨）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 列表、搜索、作者 / 标签 / 评分筛选与排序）、书详情页、单页 / 双页 / 连续滚动阅读、阅读进度与书签、深色模式、评分与元数据编辑、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
+当前进度：**M4（打磨）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 列表、搜索、作者 / 标签 / 评分筛选与排序）、书详情页、作者详情页、单页 / 双页 / 连续滚动阅读、阅读进度与书签、深色模式、评分与元数据编辑、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
 
 ## 快速开始（Docker Compose）
 
@@ -61,10 +61,13 @@ defaults:
   reading_direction: rtl   # rtl（日漫）或 ltr（美漫/国漫）
 authors:
   六角康:
+    english_name: Rokkaku Yasushi
+    japanese_name: 六角 康
     aliases: [rokkaku yasosuke]
 books:
   "[六角康] 测试漫画.zip":
     title: 测试漫画
+    english_title: Test Manga
     author: 六角康
     tags: [短篇, 黑白]
     rating: 4
@@ -73,7 +76,8 @@ books:
     note: 手写备注
 ```
 
-- `title`、`author`、`tags`、`rating`（1–5）、`reading_direction`、`cover`、`note` 可覆盖解析结果。
+- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`reading_direction`、`cover`、`note` 可覆盖解析结果。
+- `authors` 下的 `english_name`、`japanese_name` 展示在作者详情页；`aliases` 把不同写法归到规范名。
 - 整本改名会同步移动 YAML 键；移入回收站时条目保留，永久删除时才移除。
 - `authors` 的 `aliases` 把不同写法的作者归到规范名。
 - 程序写回 YAML 时会保留未知字段，但可能丢失注释与原始键序；手工编辑前建议先备份。

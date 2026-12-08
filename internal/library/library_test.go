@@ -62,6 +62,34 @@ books:
 	}
 }
 
+func TestSnapshotPreservesEnglishTitleAndAuthorNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	writeLibraryYAML(t, path, `
+version: 1
+authors:
+  "六角康":
+    english_name: Rokkaku Yasushi
+    japanese_name: 六角 康
+    aliases: [六角]
+books:
+  "A.zip":
+    english_title: Test Manga
+`)
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := lib.Snapshot()
+	if snap.Books["A.zip"].EnglishTitle != "Test Manga" {
+		t.Fatalf("english title = %q", snap.Books["A.zip"].EnglishTitle)
+	}
+	info := snap.Authors["六角康"]
+	if info.EnglishName != "Rokkaku Yasushi" || info.JapaneseName != "六角 康" ||
+		len(info.Aliases) != 1 || info.Aliases[0] != "六角" {
+		t.Fatalf("author info = %+v", info)
+	}
+}
+
 func TestUpdateBookWritesAtomicallyAndReloads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "library.yaml")
 	lib, err := Open(path)
