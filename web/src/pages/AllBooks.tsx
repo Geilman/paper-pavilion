@@ -108,28 +108,16 @@ export default function AllBooks() {
           书库还没有漫画，先去书架扫描吧。
         </p>
       ) : view === "list" ? (
-        filteredBooks.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-ink/20 bg-paper-deep/40 px-6 py-16 text-center">
-            <p className="text-sm text-ink-soft">没有符合条件的漫画</p>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-4 rounded-full border border-ink/20 px-4 py-1.5 text-sm transition hover:bg-ink/5"
-            >
-              清除筛选
-            </button>
-          </div>
-        ) : (
-          <BookTable
-            books={filteredBooks}
-            authors={authors}
-            tags={tags}
-            filters={filters}
-            sort={sort}
-            onFilterChange={setFilters}
-            onSort={changeSort}
-          />
-        )
+        <BookTable
+          books={filteredBooks}
+          authors={authors}
+          tags={tags}
+          filters={filters}
+          sort={sort}
+          onFilterChange={setFilters}
+          onSort={changeSort}
+          onClearFilters={clearFilters}
+        />
       ) : (
         <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
           {books.map((book) => (
@@ -220,6 +208,7 @@ function BookTable({
   sort,
   onFilterChange,
   onSort,
+  onClearFilters,
 }: {
   books: Book[]
   authors: ReturnType<typeof authorOptions>
@@ -228,6 +217,7 @@ function BookTable({
   sort: BookSort
   onFilterChange: (filters: BookFilters) => void
   onSort: (key: SortKey) => void
+  onClearFilters: () => void
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-ink/10 bg-white/30 dark:border-white/10 dark:bg-white/5">
@@ -307,9 +297,22 @@ function BookTable({
           </tr>
         </thead>
         <tbody>
-          {books.map((book) => (
-            <BookRow key={book.id} book={book} />
-          ))}
+          {books.length === 0 ? (
+            <tr className="border-t border-ink/10 dark:border-white/10">
+              <td colSpan={7} className="px-4 py-14 text-center">
+                <p className="text-sm text-ink-soft">没有符合条件的漫画</p>
+                <button
+                  type="button"
+                  onClick={onClearFilters}
+                  className="mt-4 rounded-full border border-ink/20 px-4 py-1.5 text-sm transition hover:bg-ink/5"
+                >
+                  清除筛选
+                </button>
+              </td>
+            </tr>
+          ) : (
+            books.map((book) => <BookRow key={book.id} book={book} />)
+          )}
         </tbody>
       </table>
     </div>
