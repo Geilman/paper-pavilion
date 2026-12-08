@@ -1,0 +1,393 @@
+package library
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"paper-pavilion/internal/model"
+)
+
+// ErrInvalidYAML is returned when library.yaml cannot be parsed.
+var ErrInvalidYAML = errors.New("library.yaml 格式错误")
+
+// BookMeta is the user-editable metadata for one archive.
+type BookMeta struct {
+	Title                 string         `yaml:"title,omitempty"`
+	TitleAliases          []string       `yaml:"title_aliases,omitempty"`
+	Author                string         `yaml:"author,omitempty"`
+	Tags                  []string       `yaml:"tags,omitempty"`
+	Rating                int            `yaml:"rating,omitempty"`
+	ReadingDirection      string         `yaml:"reading_direction,omitempty"`
+	Cover                 string         `yaml:"cover,omitempty"`
+	Note                  string         `yaml:"note,omitempty"`
+	DoublePageCoverSingle *bool          `yaml:"double_page_cover_single,omitempty"`
+	Extra                 map[string]any `yaml:",inline"`
+}
+
+// AuthorInfo maps aliases to one canonical author name.
+type AuthorInfo struct {
+	Aliases []string       `yaml:"aliases,omitempty"`
+	Extra   map[string]any `yaml:",inline"`
+}
+
+// Defaults holds library-wide defaults stored in YAML.
+type Defaults struct {
+	ReadingDirection string         `yaml:"reading_direction,omitempty"`
+	Extra            map[string]any `yaml:",inline"`
+}
+
+// Data is the in-memory form of library.yaml.
+type Data struct {
+	Version  int                   `yaml:"version"`
+	Defaults Defaults              `yaml:"defaults"`
+	Authors  map[string]AuthorInfo `yaml:"authors,omitempty"`
+	Books    map[string]BookMeta   `yaml:"books,omitempty"`
+	Extra    map[string]any        `yaml:",inline"`
+}
+
+// Library owns library.yaml and serializes all reads and writes.
+type Library struct {
+	path  string
+	mu    sync.Mutex
+	data  Data
+	mtime time.Time
+}
+
+// Open loads library.yaml. A missing file yields an empty library in memory
+// without creating the file.
+func Open(path string) (*Library, error) {
+	l := &Library{path: path}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+// Snapshot returns a deep copy of current data, reloading first if the file
+// changed on disk.
+func (l *Library) Snapshot() Data {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_ = l.refreshLocked()
+	return cloneData(l.data)
+}
+
+// Reload forces a reload from disk.
+func (l *Library) Reload() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.loadLocked()
+}
+
+// UpdateBook mutates one book's metadata and atomically writes the file.
+func (l *Library) UpdateBook(filename string, mutate func(*BookMeta)) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return err
+	}
+	if l.data.Books == nil {
+		l.data.Books = make(map[string]BookMeta)
+	}
+	meta := l.data.Books[filename]
+	mutate(&meta)
+	l.data.Books[filename] = meta
+	return l.writeLocked()
+}
+
+// SetBook replaces one book's metadata and atomically writes the file.
+func (l *Library) SetBook(filename string, meta BookMeta) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return err
+	}
+	if l.data.Books == nil {
+		l.data.Books = make(map[string]BookMeta)
+	}
+	l.data.Books[filename] = meta
+	return l.writeLocked()
+}
+
+// RemoveBook deletes one book's metadata entry.
+func (l *Library) RemoveBook(filename string) (BookMeta, bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return BookMeta{}, false, err
+	}
+	meta, ok := l.data.Books[filename]
+	if !ok {
+		return BookMeta{}, false, nil
+	}
+	delete(l.data.Books, filename)
+	if err := l.writeLocked(); err != nil {
+		return BookMeta{}, false, err
+	}
+	return meta, true, nil
+}
+
+// SetDefaultDirection sets the library-wide reading direction.
+func (l *Library) SetDefaultDirection(dir string) error {
+	if !validDirection(dir) {
+		return fmt.Errorf("阅读方向必须是 rtl 或 ltr")
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return err
+	}
+	l.data.Defaults.ReadingDirection = dir
+	return l.writeLocked()
+}
+
+func validDirection(dir string) bool { return dir == "rtl" || dir == "ltr" }
+
+func newData() Data {
+	return Data{Version: 1, Defaults: Defaults{ReadingDirection: "rtl"}}
+}
+
+func normalizeData(d *Data) {
+	if d.Version == 0 {
+		d.Version = 1
+	}
+	if !validDirection(d.Defaults.ReadingDirection) {
+		d.Defaults.ReadingDirection = "rtl"
+	}
+}
+
+func (l *Library) loadLocked() error {
+	st, err := os.Stat(l.path)
+	if errors.Is(err, os.ErrNotExist) {
+		l.data = newData()
+		l.mtime = time.Time{}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("stat library.yaml: %w", err)
+	}
+	raw, err := os.ReadFile(l.path)
+	if err != nil {
+		return fmt.Errorf("read library.yaml: %w", err)
+	}
+	var d Data
+	if err := yaml.Unmarshal(raw, &d); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidYAML, err)
+	}
+	normalizeData(&d)
+	l.data = d
+	l.mtime = st.ModTime()
+	return nil
+}
+
+func (l *Library) refreshLocked() error {
+	st, err := os.Stat(l.path)
+	if errors.Is(err, os.ErrNotExist) {
+		if !l.mtime.IsZero() {
+			l.data = newData()
+			l.mtime = time.Time{}
+		}
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if st.ModTime().Equal(l.mtime) {
+		return nil
+	}
+	return l.loadLocked()
+}
+
+func (l *Library) writeLocked() error {
+	raw, err := yaml.Marshal(l.data)
+	if err != nil {
+		return fmt.Errorf("marshal library.yaml: %w", err)
+	}
+	dir := filepath.Dir(l.path)
+	tmp, err := os.CreateTemp(dir, ".library-*.yaml")
+	if err != nil {
+		return fmt.Errorf("create temp library.yaml: %w", err)
+	}
+	tmpName := tmp.Name()
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tmp.Close()
+			_ = os.Remove(tmpName)
+		}
+	}()
+
+	if _, err := tmp.Write(raw); err != nil {
+		return fmt.Errorf("write temp library.yaml: %w", err)
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		return fmt.Errorf("chmod temp library.yaml: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		return fmt.Errorf("sync temp library.yaml: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close temp library.yaml: %w", err)
+	}
+	if err := os.Rename(tmpName, l.path); err != nil {
+		return fmt.Errorf("replace library.yaml: %w", err)
+	}
+	committed = true
+
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	if st, err := os.Stat(l.path); err == nil {
+		l.mtime = st.ModTime()
+	} else {
+		l.mtime = time.Now()
+	}
+	return nil
+}
+
+// Resolved is one book's effective metadata after merging YAML over parsing.
+type Resolved struct {
+	Book      model.Book
+	Meta      BookMeta
+	Title     string
+	Author    string
+	Direction string
+}
+
+// Resolve merges a book's parsed fields with library metadata.
+func Resolve(b model.Book, d Data) Resolved {
+	meta := d.Books[b.Filename]
+
+	title := meta.Title
+	if title == "" {
+		title = b.ParsedTitle
+	}
+	if title == "" {
+		title = strings.TrimSuffix(b.Filename, filepath.Ext(b.Filename))
+	}
+
+	author := meta.Author
+	if author == "" {
+		author = b.ParsedAuthor
+	}
+	author = d.CanonicalAuthor(author)
+
+	dir := meta.ReadingDirection
+	if !validDirection(dir) {
+		dir = d.Defaults.ReadingDirection
+	}
+	if !validDirection(dir) {
+		dir = "rtl"
+	}
+
+	return Resolved{Book: b, Meta: meta, Title: title, Author: author, Direction: dir}
+}
+
+// CanonicalAuthor maps an alias to its canonical author name.
+func (d Data) CanonicalAuthor(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return UnknownAuthor
+	}
+	if _, ok := d.Authors[name]; ok {
+		return name
+	}
+
+	keys := make([]string, 0, len(d.Authors))
+	for k := range d.Authors {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, canonical := range keys {
+		for _, alias := range d.Authors[canonical].Aliases {
+			if strings.TrimSpace(alias) == name {
+				return canonical
+			}
+		}
+	}
+	return name
+}
+
+func cloneData(d Data) Data {
+	out := Data{
+		Version:  d.Version,
+		Defaults: cloneDefaults(d.Defaults),
+	}
+	if d.Authors != nil {
+		out.Authors = make(map[string]AuthorInfo, len(d.Authors))
+		for k, v := range d.Authors {
+			clone := AuthorInfo{Aliases: append([]string(nil), v.Aliases...)}
+			clone.Extra = cloneAnyMap(v.Extra)
+			out.Authors[k] = clone
+		}
+	}
+	if d.Books != nil {
+		out.Books = make(map[string]BookMeta, len(d.Books))
+		for k, v := range d.Books {
+			out.Books[k] = cloneBookMeta(v)
+		}
+	}
+	out.Extra = cloneAnyMap(d.Extra)
+	return out
+}
+
+func cloneDefaults(d Defaults) Defaults {
+	out := Defaults{ReadingDirection: d.ReadingDirection, Extra: cloneAnyMap(d.Extra)}
+	return out
+}
+
+func cloneBookMeta(m BookMeta) BookMeta {
+	out := BookMeta{
+		Title:            m.Title,
+		TitleAliases:     append([]string(nil), m.TitleAliases...),
+		Author:           m.Author,
+		Tags:             append([]string(nil), m.Tags...),
+		Rating:           m.Rating,
+		ReadingDirection: m.ReadingDirection,
+		Cover:            m.Cover,
+		Note:             m.Note,
+		Extra:            cloneAnyMap(m.Extra),
+	}
+	if m.DoublePageCoverSingle != nil {
+		v := *m.DoublePageCoverSingle
+		out.DoublePageCoverSingle = &v
+	}
+	return out
+}
+
+func cloneAnyMap(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = cloneAny(v)
+	}
+	return out
+}
+
+func cloneAny(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		return cloneAnyMap(x)
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = cloneAny(item)
+		}
+		return out
+	default:
+		return v
+	}
+}
