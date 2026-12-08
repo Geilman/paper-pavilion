@@ -236,6 +236,14 @@ func (l *Library) refreshLocked() error {
 }
 
 func (l *Library) writeLocked() error {
+	// If the write fails, the in-memory copy no longer matches disk. Clearing
+	// mtime forces the next Snapshot to reload and discard the failed edit.
+	committedOK := false
+	defer func() {
+		if !committedOK {
+			l.mtime = time.Time{}
+		}
+	}()
 	raw, err := yaml.Marshal(l.data)
 	if err != nil {
 		return fmt.Errorf("marshal library.yaml: %w", err)
@@ -280,6 +288,7 @@ func (l *Library) writeLocked() error {
 	} else {
 		l.mtime = time.Now()
 	}
+	committedOK = true
 	return nil
 }
 
