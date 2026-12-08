@@ -1,0 +1,12 @@
+.git
+.gitignore
+.dockerignore
+.superpowers
+docs
+data
+library
+web/node_modules
+web/dist
+internal/webui/dist
+*.log
+.DS_Store

@@ -1,0 +1,19 @@
+services:
+  paper-pavilion:
+    image: paper-pavilion:dev
+    build: .
+    container_name: paper-pavilion
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      LIBRARY_DIR: /library
+      DATA_DIR: /data
+      SCAN_ON_START: "true"
+      # SCAN_INTERVAL: 30m
+      # 认证将在 M4 实现；在此之前请勿把端口暴露到公网。
+      # AUTH_PASSWORD: "请改成强密码"
+    volumes:
+      - ./library:/library
+      - ./data:/data
+    restart: unless-stopped

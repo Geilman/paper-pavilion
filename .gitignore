@@ -1,7 +1,8 @@
 web/node_modules/
 /data/
 /library/
+/bin/
+web/dist/
 .DS_Store
 *.log
-.superpowers/
 .superpowers/
