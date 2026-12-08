@@ -1,20 +1,71 @@
 package httpapi
 
 import (
-	"encoding/json"
+	"io/fs"
 	"net/http"
+	"path"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"paper-pavilion/internal/config"
+	"paper-pavilion/internal/library"
+	"paper-pavilion/internal/scanner"
+	"paper-pavilion/internal/store"
+	"paper-pavilion/internal/webui"
 )
 
+// Deps holds the collaborators the HTTP layer needs.
+type Deps struct {
+	Config  config.Config
+	Store   *store.Store
+	Library *library.Library
+	Scanner *scanner.Scanner
+}
+
 // New builds the HTTP handler for the service.
-func New(cfg config.Config) http.Handler {
+func New(d Deps) http.Handler {
 	r := chi.NewRouter()
+
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+
+	r.Route("/api", func(api chi.Router) {
+		api.Get("/books", d.listBooks)
+		api.Get("/books/{id}", d.getBook)
+		api.Get("/authors", d.listAuthors)
+		api.Post("/scan", d.startScan)
+		api.Get("/scan/status", d.scanStatus)
+		api.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+			writeError(w, http.StatusNotFound, "not_found", "接口不存在")
+		})
+	})
+
+	r.NotFound(serveSPA)
 	return r
+}
+
+// serveSPA serves embedded static assets and falls back to index.html for
+// client-side routes.
+func serveSPA(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	assets := http.FileServer(http.FS(webui.FS()))
+	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	if name != "" && name != "." {
+		if _, err := fs.Stat(webui.FS(), name); err == nil {
+			assets.ServeHTTP(w, r)
+			return
+		}
+	}
+	index, err := fs.ReadFile(webui.FS(), "index.html")
+	if err != nil {
+		http.Error(w, "web UI unavailable", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(index)
 }

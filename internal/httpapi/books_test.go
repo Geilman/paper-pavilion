@@ -1,0 +1,260 @@
+package httpapi
+
+import (
+	"archive/zip"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+
+	"paper-pavilion/internal/config"
+	"paper-pavilion/internal/library"
+	"paper-pavilion/internal/model"
+	"paper-pavilion/internal/scanner"
+	"paper-pavilion/internal/store"
+)
+
+func newTestDeps(t *testing.T, yamlBody string) Deps {
+	t.Helper()
+	libDir := t.TempDir()
+	if yamlBody != "" {
+		if err := os.WriteFile(filepath.Join(libDir, "library.yaml"), []byte(yamlBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lib, err := library.Open(filepath.Join(libDir, "library.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	sc := scanner.New(st, libDir)
+	return Deps{
+		Config:  config.Config{LibraryDir: libDir, DataDir: t.TempDir()},
+		Store:   st,
+		Library: lib,
+		Scanner: sc,
+	}
+}
+
+func insertBook(t *testing.T, st *store.Store, filename, title, author string, pages int) model.Book {
+	t.Helper()
+	b, _, err := st.UpsertBook(context.Background(), model.Book{
+		Filename:     filename,
+		PageCount:    pages,
+		ParsedTitle:  title,
+		ParsedAuthor: author,
+		ParseVersion: library.ParseVersion,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func doRequest(t *testing.T, h http.Handler, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+type bookJSON struct {
+	ID        int64    `json:"id"`
+	Filename  string   `json:"filename"`
+	Title     string   `json:"title"`
+	Author    string   `json:"author"`
+	Tags      []string `json:"tags"`
+	Rating    int      `json:"rating"`
+	PageCount int      `json:"pageCount"`
+	Direction string   `json:"direction"`
+	Missing   bool     `json:"missing"`
+}
+
+func TestListBooksAppliesLibraryMetadata(t *testing.T) {
+	d := newTestDeps(t, `
+version: 1
+defaults:
+  reading_direction: rtl
+books:
+  "A.zip":
+    title: YAML标题
+    author: Alice
+    tags: [同人]
+    rating: 4
+`)
+	book := insertBook(t, d.Store, "A.zip", "解析标题", "解析作者", 7)
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/books")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Books []bookJSON `json:"books"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Books) != 1 {
+		t.Fatalf("books = %+v", body.Books)
+	}
+	got := body.Books[0]
+	if got.ID != book.ID || got.Filename != "A.zip" || got.Title != "YAML标题" ||
+		got.Author != "Alice" || got.Rating != 4 || got.PageCount != 7 ||
+		got.Direction != "rtl" || len(got.Tags) != 1 || got.Tags[0] != "同人" {
+		t.Fatalf("book = %+v", got)
+	}
+}
+
+func TestGetBookByID(t *testing.T) {
+	d := newTestDeps(t, `
+version: 1
+books:
+  "A.zip":
+    title: 标题
+`)
+	book := insertBook(t, d.Store, "A.zip", "解析", "作者", 3)
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/books/"+itoa64(book.ID))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var got bookJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != book.ID || got.Title != "标题" || got.PageCount != 3 {
+		t.Fatalf("book = %+v", got)
+	}
+
+	rec = doRequest(t, h, http.MethodGet, "/api/books/999999")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+	var errBody map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &errBody); err != nil {
+		t.Fatal(err)
+	}
+	if errBody["error"] != "not_found" {
+		t.Fatalf("error = %q", errBody["error"])
+	}
+}
+
+func TestAuthorsAggregateCanonicalNames(t *testing.T) {
+	d := newTestDeps(t, `
+version: 1
+authors:
+  "Alice":
+    aliases: ["alice-alias"]
+books:
+  "A.zip": {author: alice-alias}
+  "B.zip": {author: alice-alias}
+  "C.zip": {author: Bob}
+  "D.zip": {author: Bob}
+`)
+	insertBook(t, d.Store, "A.zip", "A", "解析", 1)
+	insertBook(t, d.Store, "B.zip", "B", "解析", 1)
+	insertBook(t, d.Store, "C.zip", "C", "解析", 1)
+	insertBook(t, d.Store, "D.zip", "D", "解析", 1)
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/authors")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Authors []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
+		} `json:"authors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Authors) != 2 {
+		t.Fatalf("authors = %+v", body.Authors)
+	}
+	if body.Authors[0].Name != "Alice" || body.Authors[0].Count != 2 {
+		t.Fatalf("first = %+v", body.Authors[0])
+	}
+	if body.Authors[1].Name != "Bob" || body.Authors[1].Count != 2 {
+		t.Fatalf("second = %+v", body.Authors[1])
+	}
+}
+
+func TestScanEndpoints(t *testing.T) {
+	d := newTestDeps(t, "")
+	for i := 0; i < 200; i++ {
+		writeTestZip(t, d.Config.LibraryDir, "book-"+itoa64(int64(i))+".zip")
+	}
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodPost, "/api/scan")
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("first scan status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	rec = doRequest(t, h, http.MethodPost, "/api/scan")
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("second scan status = %d, want 409", rec.Code)
+	}
+
+	rec = doRequest(t, h, http.MethodGet, "/api/scan/status")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status endpoint = %d", rec.Code)
+	}
+	var status scanner.Status
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.State == "" {
+		t.Fatal("empty scan state")
+	}
+	waitForScan(t, d.Scanner)
+}
+
+func waitForScan(t *testing.T, sc *scanner.Scanner) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if sc.Status().State != "running" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("scan did not finish")
+}
+
+func writeTestZip(t *testing.T, dir, name string) {
+	t.Helper()
+	f, err := os.Create(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	w, err := zw.Create("1.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.Write([]byte("x"))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func itoa64(n int64) string {
+	return strconv.FormatInt(n, 10)
+}

@@ -1,12 +1,19 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"time"
 
 	"paper-pavilion/internal/config"
 	"paper-pavilion/internal/httpapi"
+	"paper-pavilion/internal/library"
+	"paper-pavilion/internal/scanner"
+	"paper-pavilion/internal/store"
 )
 
 func main() {
@@ -21,10 +28,41 @@ func main() {
 		log.Fatalf("无法创建数据目录 %s: %v", cfg.DataDir, err)
 	}
 
+	st, err := store.Open(cfg.DataDir)
+	if err != nil {
+		log.Fatalf("无法打开数据库: %v", err)
+	}
+	defer st.Close()
+
+	lib, err := library.Open(filepath.Join(cfg.LibraryDir, "library.yaml"))
+	if err != nil {
+		log.Fatalf("无法读取 library.yaml: %v", err)
+	}
+	sc := scanner.New(st, cfg.LibraryDir)
+
+	ctx := context.Background()
+	if cfg.ScanOnStart {
+		sc.Start(ctx)
+	}
+	if cfg.ScanInterval > 0 {
+		go func() {
+			ticker := time.NewTicker(cfg.ScanInterval)
+			defer ticker.Stop()
+			for range ticker.C {
+				sc.Start(ctx)
+			}
+		}()
+	}
+
 	log.Printf("纸间阁监听 :%s，漫画目录 %s，数据目录 %s", cfg.Port, cfg.LibraryDir, cfg.DataDir)
 	log.Printf("警告：M1 尚未实现认证，请勿将服务暴露到公网")
 
-	if err := http.ListenAndServe(":"+cfg.Port, httpapi.New(cfg)); err != nil {
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Library: lib, Scanner: sc}),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("服务启动失败: %v", err)
 	}
 }
