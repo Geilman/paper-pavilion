@@ -43,7 +43,7 @@ func newTestDeps(t *testing.T, yamlBody string) Deps {
 		t.Fatal(err)
 	}
 	return Deps{
-		Config:  config.Config{LibraryDir: libDir, DataDir: t.TempDir()},
+		Config:  config.Config{LibraryDir: libDir, DataDir: t.TempDir(), AuthDisabled: true},
 		Store:   st,
 		Library: lib,
 		Scanner: sc,

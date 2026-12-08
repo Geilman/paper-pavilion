@@ -13,7 +13,7 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Port != "8080" || cfg.LibraryDir != "./library" || cfg.DataDir != "./data" {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
-	if cfg.ScanInterval != 0 || !cfg.ScanOnStart || cfg.AuthDisabled {
+	if cfg.ScanInterval != 0 || !cfg.ScanOnStart || !cfg.AuthDisabled {
 		t.Fatalf("unexpected feature defaults: %+v", cfg)
 	}
 }
@@ -33,5 +33,29 @@ func TestLoadRejectsBasePathWithoutSlash(t *testing.T) {
 	t.Setenv("BASE_PATH", "comics")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestLoadPasswordOptsIntoAuth(t *testing.T) {
+	t.Setenv("AUTH_PASSWORD", "env password")
+	t.Setenv("AUTH_DISABLED", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AuthDisabled {
+		t.Fatal("AUTH_PASSWORD should enable authentication")
+	}
+}
+
+func TestLoadExplicitAuthDisabledWins(t *testing.T) {
+	t.Setenv("AUTH_PASSWORD", "env password")
+	t.Setenv("AUTH_DISABLED", "true")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.AuthDisabled {
+		t.Fatal("AUTH_DISABLED=true should override AUTH_PASSWORD")
 	}
 }

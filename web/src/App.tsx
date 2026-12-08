@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom"
+import AuthGate from "./components/AuthGate"
 import Layout from "./components/Layout"
 import AllBooks from "./pages/AllBooks"
 import BookDetail from "./pages/BookDetail"
 import Reader from "./pages/Reader"
 import Settings from "./pages/Settings"
+import { appBasePath } from "./lib/base"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,8 +36,9 @@ function NotFound() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
+      <BrowserRouter basename={appBasePath()}>
+        <AuthGate>
+          <Routes>
           <Route path="books/:id/read" element={<Reader />} />
           <Route element={<Layout />}>
             <Route index element={<AllBooks />} />
@@ -44,7 +47,8 @@ export default function App() {
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>
-        </Routes>
+          </Routes>
+        </AuthGate>
       </BrowserRouter>
     </QueryClientProvider>
   )

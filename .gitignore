@@ -2,6 +2,7 @@ web/node_modules/
 /data/
 /library/
 /bin/
+/server
 web/dist/
 .DS_Store
 *.log

@@ -123,7 +123,8 @@ func (d Deps) renamePage(w http.ResponseWriter, r *http.Request) {
 		d.writeRewriteError(w, err)
 		return
 	}
-	newPages, err := archive.ListPages(archivePath)
+	d.invalidateArchive(archivePath)
+	newPages, err := d.listPagesFromArchive(archivePath)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -177,7 +178,8 @@ func (d Deps) deletePage(w http.ResponseWriter, r *http.Request) {
 		d.writeRewriteError(w, err)
 		return
 	}
-	newPages, err := archive.ListPages(archivePath)
+	d.invalidateArchive(archivePath)
+	newPages, err := d.listPagesFromArchive(archivePath)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -423,12 +425,15 @@ func (d Deps) renameBook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}
+	d.invalidateArchive(oldPath)
 	if err := os.Rename(oldPath, newPath); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}
 	if err := d.Store.RenameBook(r.Context(), b.ID, filename); err != nil {
 		_ = os.Rename(newPath, oldPath)
+		d.invalidateArchive(oldPath)
+		d.invalidateArchive(newPath)
 		if errors.Is(err, store.ErrConflict) {
 			writeError(w, http.StatusConflict, "conflict", "已存在同名漫画")
 			return
@@ -439,6 +444,8 @@ func (d Deps) renameBook(w http.ResponseWriter, r *http.Request) {
 	if err := d.Library.RenameBook(b.Filename, filename); err != nil {
 		_ = d.Store.RenameBook(r.Context(), b.ID, b.Filename)
 		_ = os.Rename(newPath, oldPath)
+		d.invalidateArchive(oldPath)
+		d.invalidateArchive(newPath)
 		if errors.Is(err, library.ErrMetadataExists) {
 			writeError(w, http.StatusConflict, "conflict", "目标书名已有元数据")
 			return
@@ -511,6 +518,7 @@ func (d Deps) trashBook(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().UTC()
 	trashed := uniqueTrashedName(dir, now, b.Filename)
+	d.invalidateArchive(oldPath)
 	if err := os.Rename(oldPath, filepath.Join(dir, trashed)); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -590,6 +598,7 @@ func (d Deps) restoreTrash(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal_error", "回收站文件名无效")
 		return
 	}
+	d.invalidateArchive(target)
 	if err := os.Rename(source, target); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			writeError(w, http.StatusNotFound, "not_found", "回收站文件不存在")

@@ -16,9 +16,10 @@ COPY --from=web /src/internal/webui/dist ./internal/webui/dist
 RUN CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w" -o /out/paper-pavilion ./cmd/server
 
 FROM alpine:3.22
-RUN apk add --no-cache tzdata
+RUN apk add --no-cache tzdata su-exec
 WORKDIR /app
 COPY --from=build /out/paper-pavilion /app/paper-pavilion
+COPY --chmod=755 docker-entrypoint.sh /app/docker-entrypoint.sh
 EXPOSE 8080
 ENV PORT=8080 \
     LIBRARY_DIR=/library \
@@ -26,4 +27,4 @@ ENV PORT=8080 \
     TZ=Asia/Shanghai
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD wget -qO- "http://127.0.0.1:${PORT:-8080}/healthz" || exit 1
-ENTRYPOINT ["/app/paper-pavilion"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

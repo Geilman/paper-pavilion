@@ -11,8 +11,13 @@ services:
       DATA_DIR: /data
       SCAN_ON_START: "true"
       # SCAN_INTERVAL: 30m
-      # 认证将在 M4 实现；在此之前请勿把端口暴露到公网。
+      # 默认无密码访问。设置 AUTH_PASSWORD 即启用固定密码；
+      # 或改为 AUTH_DISABLED: "false"，重启后首次打开网页设置密码。
+      # AUTH_DISABLED: "false"
       # AUTH_PASSWORD: "请改成强密码"
+      # 容器默认以 PUID:PGID 运行，需与 library 目录的属主一致。
+      PUID: "1000"
+      PGID: "1000"
     volumes:
       - ./library:/library
       - ./data:/data

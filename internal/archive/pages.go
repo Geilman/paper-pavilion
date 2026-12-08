@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"path"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -51,28 +50,7 @@ func ListPages(p string) ([]model.Page, error) {
 		return nil, err
 	}
 	defer r.Close()
-
-	pages := make([]model.Page, 0)
-	for _, f := range r.File {
-		if f.FileInfo().IsDir() {
-			continue
-		}
-		if f.Flags&0x1 != 0 {
-			return nil, ErrEncrypted
-		}
-		if !IsImageEntry(f.Name) || isJunkEntry(f.Name) {
-			continue
-		}
-		pages = append(pages, model.Page{Name: DecodeEntryName(f), RawName: f.Name, Size: f.UncompressedSize64})
-	}
-
-	sort.SliceStable(pages, func(i, j int) bool {
-		return NaturalLess(pages[i].Name, pages[j].Name)
-	})
-	for i := range pages {
-		pages[i].Index = i
-	}
-	return pages, nil
+	return listPages(r.File)
 }
 
 func isJunkEntry(name string) bool {

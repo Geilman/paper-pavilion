@@ -31,6 +31,9 @@ func Load() (Config, error) {
 		DataDir:      envOr("DATA_DIR", "./data"),
 		AuthPassword: os.Getenv("AUTH_PASSWORD"),
 		ScanOnStart:  true,
+		// Passwordless is the default for a trusted home LAN. Setting
+		// AUTH_PASSWORD opts back in; AUTH_DISABLED can override either way.
+		AuthDisabled: true,
 		PUID:         1000,
 		PGID:         1000,
 		TZ:           envOr("TZ", "Asia/Shanghai"),
@@ -67,6 +70,8 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("AUTH_DISABLED: %w", err)
 		}
 		cfg.AuthDisabled = v
+	} else if cfg.AuthPassword != "" {
+		cfg.AuthDisabled = false
 	}
 
 	if raw := strings.TrimSpace(os.Getenv("PUID")); raw != "" {

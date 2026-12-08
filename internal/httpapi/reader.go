@@ -129,7 +129,7 @@ func (d Deps) listPages(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "漫画文件不存在")
 		return
 	}
-	pages, err := archive.ListPages(path)
+	pages, err := d.listPagesFromArchive(path)
 	if errors.Is(err, os.ErrNotExist) {
 		writeError(w, http.StatusNotFound, "not_found", "漫画文件不存在")
 		return
@@ -218,7 +218,7 @@ func (d Deps) pagesFor(w http.ResponseWriter, b model.Book) ([]model.Page, bool)
 		writeError(w, http.StatusNotFound, "not_found", "漫画文件不存在")
 		return nil, false
 	}
-	pages, err := archive.ListPages(path)
+	pages, err := d.listPagesFromArchive(path)
 	if errors.Is(err, os.ErrNotExist) {
 		writeError(w, http.StatusNotFound, "not_found", "漫画文件不存在")
 		return nil, false
@@ -263,7 +263,7 @@ func (d Deps) servePage(w http.ResponseWriter, r *http.Request, b model.Book, pa
 	if width > 0 && d.Thumbs != nil {
 		key := thumbs.Key(b.ID, b.Mtime, b.Size, page.RawName, width)
 		data, err := d.Thumbs.GetOrCreate(r.Context(), key, func() ([]byte, error) {
-			rc, err := archive.OpenEntry(path, page.RawName)
+			rc, err := d.openArchiveEntry(path, page.RawName)
 			if err != nil {
 				return nil, err
 			}
@@ -291,7 +291,7 @@ func (d Deps) servePage(w http.ResponseWriter, r *http.Request, b model.Book, pa
 		// Decode failures fall back to the original image.
 	}
 
-	rc, err := archive.OpenEntry(path, page.RawName)
+	rc, err := d.openArchiveEntry(path, page.RawName)
 	if errors.Is(err, archive.ErrPageNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "页不存在")
 		return

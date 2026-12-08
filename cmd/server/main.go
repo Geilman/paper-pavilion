@@ -46,6 +46,8 @@ func main() {
 		log.Printf("已清理 %d 个未完成的压缩包临时文件", removed)
 	}
 	sc := scanner.New(st, cfg.LibraryDir)
+	arc := archive.NewCache(4)
+	defer arc.Close()
 	th, err := thumbs.New(filepath.Join(cfg.DataDir, "thumbs"))
 	if err != nil {
 		log.Fatalf("无法初始化缩略图缓存: %v", err)
@@ -66,11 +68,18 @@ func main() {
 	}
 
 	log.Printf("纸间阁监听 :%s，漫画目录 %s，数据目录 %s", cfg.Port, cfg.LibraryDir, cfg.DataDir)
-	log.Printf("警告：尚未实现认证，请勿将服务暴露到公网")
+	switch {
+	case cfg.AuthDisabled:
+		log.Printf("访问认证已关闭（默认）；如需密码，设置 AUTH_DISABLED=false 或 AUTH_PASSWORD")
+	case cfg.AuthPassword != "":
+		log.Printf("认证已启用（密码由 AUTH_PASSWORD 管理）")
+	default:
+		log.Printf("认证已启用；首次打开网页时设置访问密码")
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Library: lib, Scanner: sc, Thumbs: th}),
+		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Library: lib, Scanner: sc, Thumbs: th, Archive: arc}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

@@ -1,0 +1,253 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func authDeps(t *testing.T) Deps {
+	t.Helper()
+	d := newTestDeps(t, "")
+	d.Config.AuthDisabled = false
+	return d
+}
+
+func postJSON(h http.Handler, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func cookieFrom(rec *httptest.ResponseRecorder) *http.Cookie {
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == sessionCookie {
+			return c
+		}
+	}
+	return nil
+}
+
+func TestAuthSetupLoginAndProtectedAPI(t *testing.T) {
+	h := New(authDeps(t))
+
+	rec := doRequest(t, h, http.MethodGet, "/api/auth/status")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"initialized":false`) {
+		t.Fatalf("status before setup: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doRequest(t, h, http.MethodGet, "/api/books"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("books before login: %d", rec.Code)
+	}
+
+	if rec := postJSON(h, "/api/auth/setup", `{"password":"short"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("weak setup: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("setup: %d %s", rec.Code, rec.Body.String())
+	}
+	cookie := cookieFrom(rec)
+	if cookie == nil || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("setup cookie = %+v", cookie)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/books", nil)
+	req.AddCookie(cookie)
+	authed := httptest.NewRecorder()
+	h.ServeHTTP(authed, req)
+	if authed.Code != http.StatusOK {
+		t.Fatalf("books with cookie: %d %s", authed.Code, authed.Body.String())
+	}
+
+	if rec := postJSON(h, "/api/auth/setup", `{"password":"another one"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("second setup: %d", rec.Code)
+	}
+	if rec := postJSON(h, "/api/auth/login", `{"password":"wrong"}`); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong login: %d", rec.Code)
+	}
+	if rec := postJSON(h, "/api/auth/login", `{"password":"correct horse"}`); rec.Code != http.StatusOK || cookieFrom(rec) == nil {
+		t.Fatalf("login: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAuthLogoutClearsSession(t *testing.T) {
+	h := New(authDeps(t))
+	setup := postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
+	cookie := cookieFrom(setup)
+	if cookie == nil {
+		t.Fatal("no setup cookie")
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("logout: %d", rec.Code)
+	}
+	cleared := cookieFrom(rec)
+	if cleared == nil || cleared.MaxAge >= 0 {
+		t.Fatalf("clear cookie = %+v", cleared)
+	}
+}
+
+func TestAuthLoginRateLimit(t *testing.T) {
+	h := New(authDeps(t))
+	postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
+	for i := 0; i < loginLimit; i++ {
+		if rec := postJSON(h, "/api/auth/login", `{"password":"wrong"}`); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: %d", i, rec.Code)
+		}
+	}
+	rec := postJSON(h, "/api/auth/login", `{"password":"correct horse"}`)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("rate limit: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestCheckOriginRejectsCrossSiteWrites(t *testing.T) {
+	h := New(authDeps(t))
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"x"}`))
+	req.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "bad_origin") {
+		t.Fatalf("bad origin: %d %s", rec.Code, rec.Body.String())
+	}
+	// Same-origin writes still reach the handler.
+	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"x"}`))
+	req.Header.Set("Origin", "http://example.com")
+	req.Host = "example.com"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code == http.StatusForbidden {
+		t.Fatalf("same origin rejected: %s", rec.Body.String())
+	}
+}
+
+func TestBasePathMountsAPIAndSPA(t *testing.T) {
+	d := newTestDeps(t, "")
+	d.Config.BasePath = "/comics"
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/comics/api/auth/status")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("base api: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doRequest(t, h, http.MethodGet, "/api/auth/status"); rec.Code != http.StatusNotFound {
+		t.Fatalf("api outside base: %d", rec.Code)
+	}
+	if rec := doRequest(t, h, http.MethodGet, "/healthz"); rec.Code != http.StatusOK {
+		t.Fatalf("root health: %d", rec.Code)
+	}
+	rec = doRequest(t, h, http.MethodGet, "/comics/settings")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `<base href="/comics/">`) {
+		t.Fatalf("spa base: %d %s", rec.Code, rec.Body.String())
+	}
+	redirect := doRequest(t, h, http.MethodGet, "/comics")
+	if redirect.Code != http.StatusMovedPermanently || redirect.Header().Get("Location") != "/comics/" {
+		t.Fatalf("base redirect: %d %q", redirect.Code, redirect.Header().Get("Location"))
+	}
+}
+
+func TestCookiePathUsesBasePath(t *testing.T) {
+	d := authDeps(t)
+	d.Config.BasePath = "/comics"
+	h := New(d)
+	rec := postJSON(h, "/comics/api/auth/setup", `{"password":"correct horse"}`)
+	cookie := cookieFrom(rec)
+	if cookie == nil || cookie.Path != "/comics" {
+		t.Fatalf("cookie = %+v", cookie)
+	}
+}
+
+func TestAuthStatusJSON(t *testing.T) {
+	h := New(authDeps(t))
+	rec := doRequest(t, h, http.MethodGet, "/api/auth/status")
+	var body authStatusDTO
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Disabled || body.Authenticated || body.PasswordManagedByEnv {
+		t.Fatalf("body = %+v", body)
+	}
+}
+
+func requestWithCookie(h http.Handler, method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
+	var reader io.Reader
+	if body != "" {
+		reader = bytes.NewBufferString(body)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestChangePasswordRotatesSessions(t *testing.T) {
+	h := New(authDeps(t))
+	setup := postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
+	old := cookieFrom(setup)
+	if old == nil {
+		t.Fatal("no setup cookie")
+	}
+	rec := requestWithCookie(h, http.MethodPost, "/api/auth/password",
+		`{"currentPassword":"wrong","newPassword":"new password"}`, old)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong current: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = requestWithCookie(h, http.MethodPost, "/api/auth/password",
+		`{"currentPassword":"correct horse","newPassword":"new password"}`, old)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
+	}
+	fresh := cookieFrom(rec)
+	if fresh == nil {
+		t.Fatal("no fresh cookie")
+	}
+	if rec := requestWithCookie(h, http.MethodGet, "/api/books", "", old); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("old session: %d", rec.Code)
+	}
+	if rec := requestWithCookie(h, http.MethodGet, "/api/books", "", fresh); rec.Code != http.StatusOK {
+		t.Fatalf("fresh session: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestEnvPasswordTakesPrecedence(t *testing.T) {
+	d := authDeps(t)
+	d.Config.AuthPassword = "env password"
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/auth/status")
+	if !strings.Contains(rec.Body.String(), `"passwordManagedByEnv":true`) {
+		t.Fatalf("status: %s", rec.Body.String())
+	}
+	if rec := postJSON(h, "/api/auth/setup", `{"password":"another password"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("setup with env password: %d", rec.Code)
+	}
+	if rec := postJSON(h, "/api/auth/login", `{"password":"wrong"}`); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong env login: %d", rec.Code)
+	}
+	if rec := postJSON(h, "/api/auth/login", `{"password":"env password"}`); rec.Code != http.StatusOK || cookieFrom(rec) == nil {
+		t.Fatalf("env login: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAuthDisabledBypassesLogin(t *testing.T) {
+	d := newTestDeps(t, "")
+	h := New(d)
+	rec := doRequest(t, h, http.MethodGet, "/api/auth/status")
+	if !strings.Contains(rec.Body.String(), `"disabled":true`) {
+		t.Fatalf("status: %s", rec.Body.String())
+	}
+	if rec := doRequest(t, h, http.MethodGet, "/api/books"); rec.Code != http.StatusOK {
+		t.Fatalf("books: %d", rec.Code)
+	}
+}

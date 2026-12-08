@@ -1,3 +1,5 @@
+import { apiBase } from "../lib/base"
+
 export type ReadingDirection = "rtl" | "ltr"
 
 export type Book = {
@@ -92,13 +94,31 @@ export class ApiError extends Error {
   }
 }
 
-const BASE = "/api"
+export type AuthStatus = {
+  initialized: boolean
+  authenticated: boolean
+  disabled: boolean
+  passwordManagedByEnv: boolean
+}
+
+// Fired when a request is rejected as unauthenticated so the app can show the
+// login screen without every caller handling 401.
+export const AUTH_CHANGED_EVENT = "paper-pavilion:auth-changed"
 
 const ERROR_MESSAGES: Record<string, string> = {
   scan_in_progress: "扫描已在进行中，请稍候",
   not_found: "未找到资源",
   bad_request: "请求参数有误",
   network_error: "无法连接到服务器",
+  unauthorized: "登录已失效，请重新登录",
+  invalid_credentials: "密码错误",
+  rate_limited: "尝试次数过多，请稍后再试",
+  weak_password: "密码至少需要 8 个字符",
+  password_too_long: "密码过长",
+  password_managed: "密码由环境变量管理，请在部署配置中修改",
+  not_initialized: "尚未设置密码",
+  already_initialized: "已完成初始化",
+  bad_origin: "请求来源不合法",
 }
 
 function humanize(code: string, fallback: string): string {
@@ -108,7 +128,7 @@ function humanize(code: string, fallback: string): string {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(`${apiBase()}${path}`, {
       ...init,
       headers: {
         Accept: "application/json",
@@ -131,6 +151,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       }
     } catch {
       // 非 JSON 错误体，保留状态码信息
+    }
+    if (res.status === 401 && !path.startsWith("/auth/")) {
+      window.dispatchEvent(new Event(AUTH_CHANGED_EVENT))
     }
     throw new ApiError(res.status, code, humanize(code, message))
   }
@@ -179,7 +202,7 @@ export async function fetchScanStatus(): Promise<ScanStatus> {
 }
 
 export function coverUrl(bookId: number, width = 480, version?: number): string {
-  const base = `${BASE}/books/${bookId}/cover?w=${width}`
+  const base = `${apiBase()}/books/${bookId}/cover?w=${width}`
   return version !== undefined ? `${base}&v=${version}` : base
 }
 
@@ -193,11 +216,11 @@ export function pageImageUrl(
   if (width) query.push(`w=${width}`)
   if (version !== undefined) query.push(`v=${version}`)
   const suffix = query.length > 0 ? `?${query.join("&")}` : ""
-  return `${BASE}/books/${bookId}/pages/${index}/image${suffix}`
+  return `${apiBase()}/books/${bookId}/pages/${index}/image${suffix}`
 }
 
 export function downloadUrl(bookId: number): string {
-  return `${BASE}/books/${bookId}/download`
+  return `${apiBase()}/books/${bookId}/download`
 }
 
 export async function fetchPages(bookId: number): Promise<Page[]> {
@@ -309,4 +332,36 @@ export async function restoreTrash(bookId: number): Promise<Book> {
 
 export async function deleteTrash(bookId: number): Promise<void> {
   await request<void>(`/trash/${bookId}`, { method: "DELETE" })
+}
+
+export async function fetchAuthStatus(): Promise<AuthStatus> {
+  return request<AuthStatus>("/auth/status")
+}
+
+export async function login(password: string): Promise<AuthStatus> {
+  return request<AuthStatus>("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  })
+}
+
+export async function setupPassword(password: string): Promise<AuthStatus> {
+  return request<AuthStatus>("/auth/setup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  })
+}
+
+export async function logout(): Promise<void> {
+  await request<void>("/auth/logout", { method: "POST" })
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await request<void>("/auth/password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
 }

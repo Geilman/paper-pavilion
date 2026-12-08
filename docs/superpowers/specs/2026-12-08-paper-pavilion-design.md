@@ -338,18 +338,14 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 - **搜索与筛选**：搜索匹配标题、文件名、作者与标签，写入 URL 便于分享/刷新；作者浮层与快捷胶囊、标签、评分、排序均作用于同一批结果；空结果保留工具栏并提供清除。
 - **书详情**：封面、标题与别名、作者、标签、可点击评分、页数、文件大小、收录与更新时间、继续/从头阅读、下载原始文件、页面缩略图网格；可直接编辑标题/作者/标签/评分/阅读方向/备注，整本重命名、移入回收站、页改名与删页。
 - **阅读器**：全屏沉浸，独立路由，工具栏半透明浮层。
-- **设置**：扫描状态与手动触发、回收站列表（恢复 / 永久删除，均需确认）；`library.yaml` 路径说明、孤儿元数据清理、账户与退出、关于在后续里程碑补充。
+- **设置**：扫描状态与手动触发、回收站列表（恢复 / 永久删除，均需确认）、账户与访问（退出登录、修改密码）。
 - **视觉**：暖白 / near-black 双主题（`--bg-base`、`--bg-elevated`、`--text-primary`、`--accent` 琥珀色），标题用霞鹜文楷衬线、正文无衬线；封面圆角 10px、卡片悬停上浮，留白充足；移动端不使用底部导航，页头与工具栏自动换行。
 
 ## 10. HTTP API（v1）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/auth/login` | 密码登录，设 HttpOnly 会话 |
-| POST | `/api/auth/logout` | 退出 |
-| GET | `/api/auth/status` | 是否已初始化、是否已登录 |
-| POST | `/api/auth/setup` | 首次设置密码 |
-| GET | `/api/books` | 列表；`q/tag/author/rating/sort/status` |
+| GET | `/api/books` | 列表（搜索/筛选/排序在前端完成） |
 | GET | `/api/books/{id}` | 详情（合并 YAML） |
 | GET | `/api/books/{id}/download` | 下载原始 ZIP |
 | PATCH | `/api/books/{id}/metadata` | 编辑元数据 |
@@ -368,8 +364,12 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 | DELETE | `/api/trash/{id}` | 永久删除 |
 | POST | `/api/scan` | 触发扫描 |
 | GET | `/api/scan/status` | 扫描状态 |
-| GET/PATCH | `/api/settings` | 应用级设置（账户等）；阅读默认方向写 `library.yaml` |
-| GET | `/healthz` | 健康检查 |
+| GET | `/api/auth/status` | 初始化 / 登录 / 禁用状态 |
+| POST | `/api/auth/setup` | 首次设置密码并登录 |
+| POST | `/api/auth/login` | 密码登录 |
+| POST | `/api/auth/logout` | 退出当前会话 |
+| POST | `/api/auth/password` | 修改密码，注销其他会话 |
+| GET | `/healthz` | 健康检查（始终在根路径） |
 
 - 错误统一 `{ "error": "code", "message": "..." }`，中文提示由前端映射。
 - 修改类请求校验 `Origin` 与 `SameSite=Lax` 会话，防 CSRF。
@@ -377,9 +377,9 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 
 ## 11. 认证与安全
 
-- 单用户。首次启动无密码时进入 `/setup` 设置；环境变量 `AUTH_PASSWORD` 可预置；`AUTH_DISABLED=true` 可关闭（仅限可信内网，界面显红字警告）。
-- 密码用 argon2id 哈希；登录限速（同 IP 5 次/分钟，指数退避）。
-- 会话：32 字节随机 token，仅存哈希；HttpOnly、SameSite=Lax、Secure（HTTPS 时）；30 天滚动过期。
+- 单用户。默认无密码（`AUTH_DISABLED=true`，适合可信内网）；设为 `false` 时启用登录，首次打开网页设置密码；环境变量 `AUTH_PASSWORD` 可预置并优先于数据库。
+- 密码用 bcrypt 哈希；登录失败按客户端 IP 限速（15 分钟内 10 次），成功后清零。
+- 会话：32 字节随机 token，数据库只存 SHA-256 摘要；HttpOnly、SameSite=Lax、Secure（HTTPS 时）；固定 30 天过期，服务端每次登录清理过期会话。
 - 文件名/页名校验：拒绝路径分隔符、`..`、控制字符；绝不把 ZIP 条目名拼成文件系统路径。
 - 容器以非 root 运行；`PUID/PGID` 入口脚本降权；文件权限错误时给出明确提示。
 - 无任何出站网络请求。
@@ -434,7 +434,7 @@ services:
 
 - Go 单元：文件名解析（方括号、全角、无作者、特殊字符）、自然排序、GBK 条目名、ZIP 重写（删除/改名/顺序/失败回滚）、YAML 合并与原子写、回收站恢复、进度夹取。
 - 集成：临时目录生成 ZIP，httptest 跑扫描→列表→页读取→删页→改名→整本删除恢复。
-- 前端：Vitest 测工具函数；Playwright 冒烟（登录、书架、阅读翻页、双页切换、进度恢复）。
+- 前端：Vitest 测工具函数与 BASE_PATH 推导；Playwright 冒烟（首次设密、登录/退出、书架、阅读翻页、双页切换、进度恢复）。
 - 手动：桌面 Chrome/Safari、手机 iOS Safari/Android Chrome；大 ZIP（>1 GB）与含 GBK 文件名的包。
 - 性能：J4125 上测冷扫描 1000 个 ZIP、缩略图生成、翻页首字节时间。
 - 验收环境：开发机为 arm64 Mac；用 `docker buildx` 产出 amd64 镜像。J4125 真机指标（常驻内存、冷扫耗时、翻页首字节）需部署到用户 NAS 后执行。未接入 NAS 前，M1–M3 以本地运行 + 交叉构建验证；真机验收作为 M4 的独立任务，不阻塞前三个里程碑。
@@ -444,7 +444,7 @@ services:
 1. **M1 骨架与索引**：Go 服务、SQLite、扫描、文件名解析、`library.yaml` 读写、书架列表与作者页、Docker 初版。
 2. **M2 阅读与进度**：ZIP 页流式、阅读器（单页/双页/缩放/键盘/触摸）、缩略图、进度/历史/继续阅读、书签。
 3. **M3 写操作**：页删除/重命名、整本重命名/删除、回收站、元数据编辑界面。
-4. **M4 打磨**：搜索/标签/评分筛选、认证、手机适配细节、BASE_PATH、错误提示、测试补齐、镜像瘦身。
+4. **M4 打磨（已完成）**：首页搜索/标签/评分筛选、单用户认证、`BASE_PATH`、ZIP 读取缓存、PUID/PGID 非 root 容器、手机适配细节、错误提示、测试补齐、镜像瘦身。
 
 每个里程碑结束都应可运行、可部署、可回退。
 
