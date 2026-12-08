@@ -1,13 +1,7 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import {
-  Link,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router-dom"
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
 import { fetchLibraryStats } from "../api/client"
 import {
   readAllBooksView,
@@ -28,15 +22,12 @@ const ICON_BUTTON =
 export default function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
   const [view, setView] = useState<AllBooksView>(readAllBooksView)
-  const searchRef = useRef<HTMLInputElement | null>(null)
   const statsQuery = useQuery({
     queryKey: ["books", "stats"],
     queryFn: fetchLibraryStats,
   })
   const isHome = location.pathname === "/"
-  const query = searchParams.get("q") ?? ""
 
   const changeView = (next: AllBooksView) => {
     setView(next)
@@ -44,27 +35,7 @@ export default function Layout() {
     if (!isHome) navigate("/")
   }
 
-  const setQuery = (next: string) => {
-    const params = new URLSearchParams(searchParams)
-    if (next) params.set("q", next)
-    else params.delete("q")
-    if (isHome) setSearchParams(params, { replace: true })
-    else navigate({ pathname: "/", search: params.toString() })
-  }
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return
-      const target = event.target as HTMLElement | null
-      if (target?.closest("input, textarea, select, [contenteditable='true']")) return
-      event.preventDefault()
-      searchRef.current?.focus()
-    }
-    document.addEventListener("keydown", onKeyDown)
-    return () => document.removeEventListener("keydown", onKeyDown)
-  }, [])
-
-  const outletContext: BooksOutletContext = { view, query, setQuery }
+  const outletContext: BooksOutletContext = { view }
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
@@ -97,47 +68,6 @@ export default function Layout() {
           </div>
 
           <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto">
-            <div className="relative order-last flex w-full items-center transition-[width] sm:order-none sm:w-[240px] sm:focus-within:w-[295px]">
-              <svg
-                viewBox="0 0 24 24"
-                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-ink-soft/70"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <input
-                ref={searchRef}
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onFocus={() => {
-                  if (!isHome) navigate("/")
-                }}
-                aria-label="搜索书名、作者或标签"
-                placeholder="搜索书名或作者…"
-                className="h-9 w-full rounded-full border border-ink/10 bg-paper-deep pl-8 pr-9 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(184,115,36,0.12)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(217,155,82,0.14)]"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  className="absolute right-2 grid h-6 w-6 place-items-center rounded-full text-ink-soft transition hover:bg-ink/5 hover:text-ink"
-                  aria-label="清除搜索"
-                  title="清除搜索"
-                >
-                  ×
-                </button>
-              ) : (
-                <span className="pointer-events-none absolute right-2.5 hidden rounded border border-ink/10 bg-paper px-1.5 text-[11px] text-ink-soft/70 sm:block">
-                  /
-                </span>
-              )}
-            </div>
-
             {isHome && (
               <div
                 className="inline-flex items-center rounded-full border border-ink/10 bg-paper-deep p-[3px]"

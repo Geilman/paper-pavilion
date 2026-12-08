@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { Link, useOutletContext } from "react-router-dom"
+import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import { ApiError, fetchBookPage, type Book } from "../api/client"
 import BookCard, { RatingStars } from "../components/BookCard"
 import BookMetadataDialog from "../components/BookMetadataDialog"
@@ -57,7 +57,10 @@ const SORT_LABELS: Record<SortKey, string> = {
 }
 
 export default function AllBooks() {
-  const { view, query, setQuery } = useOutletContext<BooksOutletContext>()
+  const { view } = useOutletContext<BooksOutletContext>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const query = searchParams.get("q") ?? ""
+  const searchRef = useRef<HTMLInputElement | null>(null)
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
   const [page, setPage] = useState(1)
@@ -65,10 +68,29 @@ export default function AllBooks() {
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE
 
+  const setQuery = (next: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (next) params.set("q", next)
+    else params.delete("q")
+    setSearchParams(params, { replace: true })
+  }
+
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query), 250)
     return () => window.clearTimeout(timer)
   }, [query])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return
+      event.preventDefault()
+      searchRef.current?.focus()
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [])
 
   useEffect(() => {
     setPage(1)
@@ -174,9 +196,6 @@ export default function AllBooks() {
             total={total}
             onSelect={(author) => setFilters((current) => ({ ...current, author }))}
           />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
           {filtersActive && (
             <span className="px-1 text-[11px] tabular-nums text-ink-soft/80">
               {filteredCount} / {total}
@@ -243,6 +262,44 @@ export default function AllBooks() {
             </svg>
             重置
           </button>
+        </div>
+
+        <div className="relative ml-auto flex w-full items-center transition-[width] sm:w-[240px] sm:shrink-0 sm:focus-within:w-[295px]">
+          <svg
+            viewBox="0 0 24 24"
+            className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-ink-soft/70"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="搜索书名、作者或标签"
+            placeholder="搜索书名或作者…"
+            className="h-9 w-full rounded-full border border-ink/10 bg-paper pl-8 pr-9 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(184,115,36,0.12)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(217,155,82,0.14)]"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="absolute right-2 grid h-6 w-6 place-items-center rounded-full text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+              aria-label="清除搜索"
+              title="清除搜索"
+            >
+              ×
+            </button>
+          ) : (
+            <span className="pointer-events-none absolute right-2.5 hidden rounded border border-ink/10 bg-paper px-1.5 text-[11px] text-ink-soft/70 sm:block">
+              /
+            </span>
+          )}
         </div>
       </div>
 
