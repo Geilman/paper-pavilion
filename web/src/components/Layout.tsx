@@ -8,7 +8,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom"
-import { fetchBooks } from "../api/client"
+import { fetchLibraryStats } from "../api/client"
 import {
   readAllBooksView,
   saveAllBooksView,
@@ -31,8 +31,10 @@ export default function Layout() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [view, setView] = useState<AllBooksView>(readAllBooksView)
   const searchRef = useRef<HTMLInputElement | null>(null)
-  const booksQuery = useQuery({ queryKey: ["books"], queryFn: fetchBooks })
-  const books = (booksQuery.data ?? []).filter((book) => !book.missing)
+  const statsQuery = useQuery({
+    queryKey: ["books", "stats"],
+    queryFn: fetchLibraryStats,
+  })
   const isHome = location.pathname === "/"
   const query = searchParams.get("q") ?? ""
 
@@ -85,7 +87,11 @@ export default function Layout() {
               </Link>
               <span className="h-3.5 w-px shrink-0 bg-ink/15" aria-hidden="true" />
               <span className="truncate text-[13px] tabular-nums text-ink-soft">
-                {booksQuery.isLoading ? "正在读取书库…" : `共 ${books.length} 部漫画`}
+                {statsQuery.isPending
+                  ? "正在读取书库…"
+                  : statsQuery.isError
+                    ? "书库读取失败"
+                    : `共 ${statsQuery.data ?? 0} 部漫画`}
               </span>
             </div>
           </div>

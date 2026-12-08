@@ -169,6 +169,51 @@ export async function fetchBooks(): Promise<Book[]> {
   return data.books ?? []
 }
 
+export type BookPageQuery = {
+  page: number
+  pageSize: number
+  query?: string
+  author?: string
+  tag?: string
+  rating?: string
+  sortKey?: string
+  sortDirection?: "asc" | "desc"
+}
+
+export type BookPage = {
+  books: Book[]
+  total: number
+  filtered: number
+  page: number
+  pageSize: number
+  authors: AuthorCount[]
+  tags: AuthorCount[]
+}
+
+export async function fetchBookPage(params: BookPageQuery): Promise<BookPage> {
+  const search = new URLSearchParams({
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+    sort: `${params.sortKey ?? "addedAt"}:${params.sortDirection ?? "desc"}`,
+  })
+  if (params.query?.trim()) search.set("q", params.query.trim())
+  if (params.author) search.set("author", params.author)
+  if (params.tag) search.set("tag", params.tag)
+  if (params.rating) search.set("rating", params.rating)
+  const data = await request<BookPage>(`/books?${search.toString()}`)
+  return {
+    ...data,
+    books: data.books ?? [],
+    authors: data.authors ?? [],
+    tags: data.tags ?? [],
+  }
+}
+
+export async function fetchLibraryStats(): Promise<number> {
+  const data = await request<{ total: number }>("/stats")
+  return data.total ?? 0
+}
+
 export async function fetchBook(id: number): Promise<Book> {
   return request<Book>(`/books/${id}`)
 }

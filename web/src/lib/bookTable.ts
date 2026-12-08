@@ -155,13 +155,20 @@ export function authorOptions(books: readonly Book[]): BookOption[] {
   return optionsFromCounts(counts)
 }
 
-export function topAuthorOptions(books: readonly Book[], limit = 4): BookOption[] {
-  return authorOptions(books)
+export function topAuthorOptionsFromOptions(
+  authors: readonly BookOption[],
+  limit = 4,
+): BookOption[] {
+  return [...authors]
     .sort(
       (left, right) =>
         right.count - left.count || compareText(left.label, right.label),
     )
     .slice(0, Math.max(0, limit))
+}
+
+export function topAuthorOptions(books: readonly Book[], limit = 4): BookOption[] {
+  return topAuthorOptionsFromOptions(authorOptions(books), limit)
 }
 
 export function tagOptions(books: readonly Book[]): BookOption[] {

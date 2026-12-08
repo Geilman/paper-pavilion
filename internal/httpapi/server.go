@@ -66,6 +66,7 @@ func New(d Deps) http.Handler {
 			api.Post("/auth/password", d.changePassword)
 
 			api.Get("/books", d.listBooks)
+			api.Get("/stats", d.libraryStats)
 			api.Get("/books/{id}", d.getBook)
 			api.Patch("/books/{id}/metadata", d.updateBookMetadata)
 			api.Post("/books/{id}/rename", d.renameBook)

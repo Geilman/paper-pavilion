@@ -168,6 +168,17 @@ func (s *Store) ListBooks(ctx context.Context, f BookFilter) ([]model.Book, erro
 	return books, nil
 }
 
+// CountBooks returns the number of visible books (not deleted, not missing).
+func (s *Store) CountBooks(ctx context.Context) (int, error) {
+	var total int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM books WHERE deleted_at IS NULL AND missing = 0`).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("count books: %w", err)
+	}
+	return total, nil
+}
+
 // MarkMissingExcept flags every non-deleted book not present in keep as missing,
 // and clears the flag on kept books.
 func (s *Store) MarkMissingExcept(ctx context.Context, keep []string) error {

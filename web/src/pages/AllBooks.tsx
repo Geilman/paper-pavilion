@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { Link, useOutletContext } from "react-router-dom"
-import { ApiError, fetchBooks, type Book } from "../api/client"
+import { ApiError, fetchBookPage, type Book } from "../api/client"
 import BookCard, { RatingStars } from "../components/BookCard"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { authorPath } from "../lib/authors"
@@ -10,13 +10,9 @@ import {
   ALL_FILTER,
   EMPTY_BOOK_FILTERS,
   DEFAULT_BOOK_SORT,
-  authorOptions,
-  filterAndSortBooks,
   hasActiveFilters,
-  matchesBookQuery,
   nextSort,
-  tagOptions,
-  topAuthorOptions,
+  topAuthorOptionsFromOptions,
   type BookFilters,
   type BookOption,
   type BookSort,
@@ -25,6 +21,8 @@ import {
 } from "../lib/bookTable"
 import { formatBytes, formatDate } from "../lib/utils"
 
+const GRID_PAGE_SIZE = 24
+const LIST_PAGE_SIZE = 50
 const GRID_SKELETON_COUNT = 12
 const LIST_SKELETON_COUNT = 8
 
@@ -61,27 +59,86 @@ const SORT_LABELS: Record<SortKey, string> = {
 
 export default function AllBooks() {
   const { view, query, setQuery } = useOutletContext<BooksOutletContext>()
-  const booksQuery = useQuery({ queryKey: ["books"], queryFn: fetchBooks })
-  const books = useMemo(
-    () => (booksQuery.data ?? []).filter((book) => !book.missing),
-    [booksQuery.data],
-  )
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
+  const [page, setPage] = useState(1)
+  const [debouncedQuery, setDebouncedQuery] = useState(query)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
+  const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE
 
-  const searchedBooks = useMemo(
-    () => books.filter((book) => matchesBookQuery(book, query)),
-    [books, query],
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 250)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    setPage(1)
+  }, [
+    debouncedQuery,
+    filters.author,
+    filters.tag,
+    filters.rating,
+    sort.key,
+    sort.direction,
+    view,
+  ])
+
+  const booksQuery = useQuery({
+    queryKey: [
+      "books",
+      "page",
+      page,
+      pageSize,
+      debouncedQuery,
+      filters.author,
+      filters.tag,
+      String(filters.rating),
+      sort.key,
+      sort.direction,
+    ],
+    queryFn: () =>
+      fetchBookPage({
+        page,
+        pageSize,
+        query: debouncedQuery,
+        author: filters.author === ALL_FILTER ? undefined : filters.author,
+        tag: filters.tag === ALL_FILTER ? undefined : filters.tag,
+        rating: filters.rating === "all" ? undefined : String(filters.rating),
+        sortKey: sort.key,
+        sortDirection: sort.direction,
+      }),
+    placeholderData: keepPreviousData,
+  })
+
+  const books = booksQuery.data?.books ?? []
+  const total = booksQuery.data?.total ?? 0
+  const filteredCount = booksQuery.data?.filtered ?? 0
+  const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize))
+  const authors = useMemo<BookOption[]>(
+    () =>
+      (booksQuery.data?.authors ?? []).map((author) => ({
+        value: author.name,
+        label: author.name || "未知作者",
+        count: author.count,
+      })),
+    [booksQuery.data?.authors],
   )
-  const filteredBooks = useMemo(
-    () => filterAndSortBooks(searchedBooks, filters, sort),
-    [searchedBooks, filters, sort],
+  const topAuthors = useMemo(() => topAuthorOptionsFromOptions(authors, 4), [authors])
+  const tags = useMemo<BookOption[]>(
+    () =>
+      (booksQuery.data?.tags ?? []).map((tag) => ({
+        value: tag.name,
+        label: tag.name,
+        count: tag.count,
+      })),
+    [booksQuery.data?.tags],
   )
-  const authors = useMemo(() => authorOptions(books), [books])
-  const topAuthors = useMemo(() => topAuthorOptions(books, 4), [books])
-  const tags = useMemo(() => tagOptions(books), [books])
   const filtersActive = hasActiveFilters(filters) || query.trim() !== ""
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount)
+  }, [page, pageCount])
+
   const sortValue = `${sort.key}:${sort.direction}`
   const sortOptions = useMemo(() => {
     if (SORT_OPTIONS.some((option) => option.value === sortValue)) return SORT_OPTIONS
@@ -104,6 +161,11 @@ export default function AllBooks() {
     setQuery("")
   }
 
+  const changePage = (next: number) => {
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
   return (
     <div className="space-y-5">
       <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-ink/10 bg-paper-deep/85 px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
@@ -111,7 +173,7 @@ export default function AllBooks() {
           <AuthorPicker
             authors={authors}
             selected={filters.author}
-            total={books.length}
+            total={total}
             onSelect={(author) => setFilters((current) => ({ ...current, author }))}
           />
           {topAuthors.map((author) => {
@@ -143,7 +205,7 @@ export default function AllBooks() {
         <div className="flex flex-wrap items-center gap-1.5">
           {filtersActive && (
             <span className="px-1 text-[11px] tabular-nums text-ink-soft/80">
-              {filteredBooks.length} / {books.length}
+              {filteredCount} / {total}
             </span>
           )}
 
@@ -223,18 +285,18 @@ export default function AllBooks() {
             重试
           </button>
         </div>
-      ) : booksQuery.isLoading ? (
+      ) : booksQuery.isPending ? (
         view === "list" ? (
           <ListSkeleton />
         ) : (
           <GridSkeleton />
         )
-      ) : books.length === 0 ? (
+      ) : total === 0 ? (
         <EmptyState
           title="书库还是空的"
           hint="把 ZIP 漫画放进 library 目录，然后在设置页重新扫描。"
         />
-      ) : filteredBooks.length === 0 ? (
+      ) : filteredCount === 0 ? (
         <EmptyState
           title="没有符合条件的漫画"
           hint={query ? `没有找到与「${query}」相关的作品。` : "试试放宽筛选条件。"}
@@ -248,19 +310,38 @@ export default function AllBooks() {
             </button>
           }
         />
-      ) : view === "list" ? (
-        <BookTable
-          books={filteredBooks}
-          sort={sort}
-          onSort={changeSort}
-          onEdit={setEditingBook}
-        />
       ) : (
-        <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-          {filteredBooks.map((book) => (
-            <BookCard key={book.id} book={book} />
-          ))}
+        <div
+          aria-busy={booksQuery.isFetching}
+          className={`transition-opacity duration-200 ${
+            booksQuery.isPlaceholderData ? "pointer-events-none opacity-55" : "opacity-100"
+          }`}
+        >
+          {view === "list" ? (
+            <BookTable
+              books={books}
+              sort={sort}
+              onSort={changeSort}
+              onEdit={setEditingBook}
+            />
+          ) : (
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {books.map((book) => (
+                <BookCard key={book.id} book={book} />
+              ))}
+            </div>
+          )}
         </div>
+      )}
+
+      {filteredCount > pageSize && (
+        <Pagination
+          page={page}
+          pageCount={pageCount}
+          filtered={filteredCount}
+          loading={booksQuery.isFetching}
+          onChange={changePage}
+        />
       )}
 
       {editingBook && (
@@ -271,6 +352,48 @@ export default function AllBooks() {
         />
       )}
     </div>
+  )
+}
+
+function Pagination({
+  page,
+  pageCount,
+  filtered,
+  loading,
+  onChange,
+}: {
+  page: number
+  pageCount: number
+  filtered: number
+  loading: boolean
+  onChange: (page: number) => void
+}) {
+  return (
+    <nav
+      aria-label="分页"
+      aria-busy={loading}
+      className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[12.5px] text-ink-soft"
+    >
+      <button
+        type="button"
+        onClick={() => onChange(page - 1)}
+        disabled={page <= 1 || loading}
+        className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/10 bg-paper px-3 transition hover:border-ink/20 hover:text-ink disabled:cursor-default disabled:opacity-40"
+      >
+        上一页
+      </button>
+      <span className="px-1 tabular-nums">
+        第 {page} / {pageCount} 页 · 共 {filtered} 部
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange(page + 1)}
+        disabled={page >= pageCount || loading}
+        className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/10 bg-paper px-3 transition hover:border-ink/20 hover:text-ink disabled:cursor-default disabled:opacity-40"
+      >
+        下一页
+      </button>
+    </nav>
   )
 }
 

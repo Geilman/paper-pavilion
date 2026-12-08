@@ -63,6 +63,10 @@ func toBookDTO(r library.Resolved) bookDTO {
 }
 
 func (d Deps) listBooks(w http.ResponseWriter, r *http.Request) {
+	if wantsBookPage(r) {
+		d.listBooksPage(w, r)
+		return
+	}
 	books, err := d.Store.ListBooks(r.Context(), store.BookFilter{})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())

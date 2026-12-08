@@ -368,3 +368,165 @@ func TestGetBookRejectsInvalidID(t *testing.T) {
 		t.Fatalf("error = %q, want bad_request", body["error"])
 	}
 }
+
+func TestListBooksPaginatedFiltersAndFacets(t *testing.T) {
+	d := newTestDeps(t, `
+version: 1
+books:
+  "A.zip":
+    title: Alpha
+    author: Alice
+    tags: [SF]
+    rating: 5
+  "B.zip":
+    title: Beta
+    author: Bob
+    tags: [SF, Drama]
+    rating: 0
+  "C.zip":
+    title: Gamma
+    author: Alice
+    tags: [Drama]
+    rating: 3
+  "D.zip":
+    title: Delta
+    author: Carol
+    tags: [SF]
+    rating: 4
+`)
+	for _, name := range []string{"A.zip", "B.zip", "C.zip", "D.zip"} {
+		insertBook(t, d.Store, name, name, "", 10)
+	}
+	h := New(d)
+
+	type pageBody struct {
+		Books    []bookJSON `json:"books"`
+		Total    int        `json:"total"`
+		Filtered int        `json:"filtered"`
+		Page     int        `json:"page"`
+		PageSize int        `json:"pageSize"`
+		Authors  []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
+		} `json:"authors"`
+		Tags []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
+		} `json:"tags"`
+	}
+	get := func(path string) pageBody {
+		t.Helper()
+		rec := doRequest(t, h, http.MethodGet, path)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d; body=%s", path, rec.Code, rec.Body.String())
+		}
+		var body pageBody
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+
+	first := get("/api/books?page=1&pageSize=2&sort=title:asc")
+	if first.Total != 4 || first.Filtered != 4 || first.Page != 1 || first.PageSize != 2 {
+		t.Fatalf("page meta = %+v", first)
+	}
+	if len(first.Books) != 2 || first.Books[0].Title != "Alpha" || first.Books[1].Title != "Beta" {
+		t.Fatalf("first page = %+v", first.Books)
+	}
+	if len(first.Authors) != 3 || first.Authors[0].Name != "Alice" || first.Authors[0].Count != 2 {
+		t.Fatalf("authors = %+v", first.Authors)
+	}
+	tagCounts := map[string]int{}
+	for _, tag := range first.Tags {
+		tagCounts[tag.Name] = tag.Count
+	}
+	if tagCounts["SF"] != 3 || tagCounts["Drama"] != 2 {
+		t.Fatalf("tags = %+v", first.Tags)
+	}
+
+	second := get("/api/books?page=2&pageSize=2&sort=title:asc")
+	if len(second.Books) != 2 || second.Books[0].Title != "Delta" || second.Books[1].Title != "Gamma" {
+		t.Fatalf("second page = %+v", second.Books)
+	}
+
+	filtered := get("/api/books?page=1&pageSize=10&author=Alice&sort=title:asc")
+	if filtered.Total != 4 || filtered.Filtered != 2 {
+		t.Fatalf("author filter meta = %+v", filtered)
+	}
+	if len(filtered.Books) != 2 || filtered.Books[0].Title != "Alpha" || filtered.Books[1].Title != "Gamma" {
+		t.Fatalf("author filter books = %+v", filtered.Books)
+	}
+
+	search := get("/api/books?page=1&pageSize=10&q=delta")
+	if search.Filtered != 1 || len(search.Books) != 1 || search.Books[0].Title != "Delta" {
+		t.Fatalf("search = %+v", search)
+	}
+
+	rating := get("/api/books?page=1&pageSize=10&tag=SF&rating=4&sort=title:asc")
+	if rating.Filtered != 2 || len(rating.Books) != 2 ||
+		rating.Books[0].Title != "Alpha" || rating.Books[1].Title != "Delta" {
+		t.Fatalf("tag/rating = %+v", rating)
+	}
+
+	unrated := get("/api/books?page=1&pageSize=10&rating=unrated")
+	if unrated.Filtered != 1 || len(unrated.Books) != 1 || unrated.Books[0].Title != "Beta" {
+		t.Fatalf("unrated = %+v", unrated)
+	}
+
+	queryOnly := get("/api/books?q=delta")
+	if queryOnly.Filtered != 1 || len(queryOnly.Books) != 1 || queryOnly.Books[0].Title != "Delta" {
+		t.Fatalf("query-only = %+v", queryOnly)
+	}
+
+	capped := get("/api/books?page=1&pageSize=1000")
+	if capped.PageSize != maxBookPageSize {
+		t.Fatalf("pageSize = %d, want %d", capped.PageSize, maxBookPageSize)
+	}
+}
+
+func TestListBooksRejectsInvalidPagination(t *testing.T) {
+	d := newTestDeps(t, "version: 1\n")
+	insertBook(t, d.Store, "A.zip", "A", "", 1)
+	h := New(d)
+
+	for _, path := range []string{
+		"/api/books?page=0",
+		"/api/books?page=-1",
+		"/api/books?page=x",
+		"/api/books?pageSize=0",
+		"/api/books?pageSize=x",
+		"/api/books?page=1&rating=9",
+		"/api/books?page=1&sort=nope:asc",
+		"/api/books?page=1&sort=title:sideways",
+	} {
+		rec := doRequest(t, h, http.MethodGet, path)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s status = %d, want 400; body=%s", path, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestLibraryStatsCountsVisibleBooks(t *testing.T) {
+	d := newTestDeps(t, "version: 1\n")
+	insertBook(t, d.Store, "A.zip", "A", "", 1)
+	insertBook(t, d.Store, "B.zip", "B", "", 1)
+	if err := d.Store.MarkMissingExcept(context.Background(), []string{"A.zip"}); err != nil {
+		t.Fatal(err)
+	}
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/stats")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Total int `json:"total"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Total != 1 {
+		t.Fatalf("total = %d, want 1", body.Total)
+	}
+}
