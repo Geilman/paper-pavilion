@@ -1,0 +1,468 @@
+# 纸间阁（Paper Pavilion）设计文档
+
+- 日期：2026-12-08
+- 状态：已确认（2026-12-08）
+- 一句话：跑在 NAS Docker 里的自托管压缩包漫画库，NeeView 式阅读体验，文件名驱动的轻量管理。
+
+## 1. 意图
+
+用户有一批以 ZIP 打包的漫画（例：`/Users/geilman/Downloads/测试漫画.zip`，包内为平铺的 jpg 页），希望长期放在 NAS 上，通过桌面浏览器和手机浏览器阅读、整理。
+
+参考两个项目：
+
+- **NeeView**：Windows 桌面看图软件。要的是它的阅读手感——逐页/对开、键盘与鼠标操作、缩放平移、全屏沉浸。
+- **nowen-reader**：Go + React 的 NAS 自托管漫画/小说库。要的是它的部署形态——单容器、低资源、NAS 友好。
+
+不追求 nowen-reader 的在线元数据抓取、小说、AI、OPDS。第一版只解决「自己的 ZIP 漫画怎么看得舒服、管得顺手」。
+
+成功标准：
+
+1. 从打开首页到开始翻页不超过两次点击。
+2. 桌面键盘翻页、滚轮缩放跟手；手机滑动、双指缩放可用。
+3. NAS 上直接增删 ZIP，重新扫描即可同步；元数据可手改。
+4. 整个服务在 J4125 上常驻内存低于 200 MB，镜像小于 80 MB。
+
+## 2. 目标、非目标、反目标
+
+### 目标（v1）
+
+- 扫描漫画根目录中的 ZIP/CBZ，解析文件名得到作者与标题。
+- 作者分组书架、全部漫画、搜索、标签与评分筛选排序。
+- 响应式阅读器：单页/双页、左右阅读方向、适配模式、缩放平移、全屏、缩略图导航。
+- 阅读进度、历史、继续阅读、书签。
+- 阅读中删除/重命名页（直接改写 ZIP）。
+- 整本重命名、删除（回收站可恢复）、编辑元数据。
+- 单用户认证，可关闭。
+- 单个 Docker 镜像，amd64（顺带支持 arm64），docker compose 示例。
+
+### 非目标（v1 不做）
+
+- 小说（TXT/EPUB/MOBI 等）。
+- RAR/7Z/PDF 等其他格式。
+- 在线元数据抓取（AniList/Bangumi/MangaDex 等）。
+- OPDS、KOReader 串流。
+- 多用户、用户组、书库权限。
+- 上传、下载整本、WebDAV。
+- 递归扫描子目录（用户明确所有漫画放在根目录）。
+- 条漫/Webtoon 连续滚动、放大镜、幻灯片、自定义鼠标手势脚本、翻页动画。
+- PWA 离线缓存与 Service Worker。
+- 在线漫画源、下载器。
+
+### 反目标（技术上能做，但做了算失败）
+
+- 接管或搬动漫画根目录以外的文件。
+- 静默改写压缩包：任何销毁性操作都要显式确认。
+- 删除页提供恢复（用户明确不要）；只对整本删除提供回收站。
+- 把文件系统变成数据库的从属：ZIP 文件仍是书的真相源。
+- 任何遥测、外部网络请求、云同步。
+
+## 3. 约束
+
+- NAS：Intel Celeron J4125，4 核 2.7 GHz，amd64；内存未知，按 2 GB 可用设计。
+- 部署：Docker；漫画目录必须读写挂载（页级改写），应用数据目录读写挂载。
+- 文件：ZIP/CBZ；包内页可能带目录、可能含 `__MACOSX`、`.DS_Store`；文件名可能是 UTF-8 或 GBK。
+- 根目录结构：所有 ZIP 平铺；隐藏目录 `.paper-pavilion/` 用于回收站。
+- 客户端：桌面 Chrome/Edge/Safari，手机 Safari/Chrome。
+- NAS 文件系统可能是网络挂载，不能依赖 inotify 实时监听；扫描为手动 + 启动时 + 可选定时。
+- 单实例、单用户；不做多副本并发写。
+
+## 4. 实现方案
+
+### 候选
+
+| 方案 | 优点 | 代价 |
+|---|---|---|
+| **A. Go 单二进制 + React 内嵌** | 单容器单端口；标准库 ZIP；低内存；交叉编译简单；与 nowen 同路线 | 前端改动需重建二进制；开发期靠 Vite 代理 |
+| B. Go 后端 + 独立前端容器 | 前后端独立部署与缓存 | 多容器、多端口、反代与 CORS 配置更多 |
+| C. Node/TS 全栈 | 一套语言 | ZIP 重写与图像处理不如 Go 稳；内存更高 |
+
+### 选择
+
+**A**。理由：ZIP 读写是核心能力，Go 标准库 `archive/zip` 成熟；单进程即可完成扫描、缩略图、读写与静态资源服务；J4125 上资源占用可控；部署形态最简单。Rust 性能更高，但瓶颈在磁盘 IO 与图像解码，收益不足以抵消开发与交叉编译成本。
+
+### 技术栈
+
+- 后端：Go 1.27（本机已装），`chi` 路由，`modernc.org/sqlite`（纯 Go，免 CGO），`gopkg.in/yaml.v3`，`archive/zip`，`golang.org/x/image`，`golang.org/x/text`（GBK 解码），`golang.org/x/crypto/argon2`。
+- 前端：React 19 + TypeScript + Vite + Tailwind CSS v4 + React Router + TanStack Query；Radix Primitives 做对话框/菜单；构建产物 `go:embed` 进二进制。
+- 部署：多阶段 Dockerfile；最终镜像 alpine（含 tzdata）或 distroless；无 CGO。
+- 开发：`go run ./cmd/server` + Vite dev server 代理 `/api`；生产单端口。
+
+## 5. 系统结构
+
+```
+┌──────────────────────────────┐
+│ 浏览器 SPA（桌面 / 手机）      │
+└──────────────┬───────────────┘
+               │ REST /api
+┌──────────────▼───────────────┐
+│ Go 单进程                     │
+│ ├─ 认证 / 会话                │
+│ ├─ 扫描器（根目录 ZIP 索引）   │
+│ ├─ 元数据层（library.yaml）    │
+│ ├─ 书架 / 搜索 / 作者聚合      │
+│ ├─ 阅读服务（ZIP 单页流式）    │
+│ ├─ 缩略图队列（限并发）        │
+│ ├─ 写操作（页/整本）           │
+│ └─ 回收站                     │
+└───────┬──────────────┬───────┘
+        │              │
+  /library (rw)    /data (rw)
+  漫画 ZIP          SQLite、缩略图缓存、派生页缓存
+  library.yaml
+  .paper-pavilion/trash
+```
+
+### 模块边界
+
+- `internal/scanner`：遍历、文件名解析、ZIP 目录读取、入库。
+- `internal/archive`：ZIP 打开缓存、页列表、单页读取、重写（删除/改名）。
+- `internal/library`：YAML 读写与合并、作者规范化、查询。
+- `internal/reader`：进度、历史、书签。
+- `internal/thumbs`：缩略图与派生图缓存。
+- `internal/trash`：整本删除与恢复。
+- `internal/httpapi`：路由、认证、DTO、错误。
+- `web/`：React SPA。
+
+## 6. 数据模型
+
+### 6.1 `library.yaml`（位于漫画根目录）
+
+YAML 是补充元数据的人类可编辑真相层；文件名解析结果作为默认值，YAML 覆盖。
+
+```yaml
+version: 1
+defaults:
+  reading_direction: rtl   # rtl | ltr
+authors:
+  "rokkaku yasosuke":
+    aliases: ["六角八十助", "ろっかくやすすけ"]
+books:
+  "测试漫画.zip":
+    title: 测试漫画
+    title_aliases: ["テスト漫画"]
+    author: rokkaku yasosuke
+    tags: ["同人"]
+    rating: 4              # 整数 1-5，缺省为未评分
+    reading_direction: rtl
+    cover: "1.jpg"         # 可选；缺省取自然排序第一页
+    note: ""
+```
+
+规则：
+
+- 书的键 = 根目录下的**文件名（含扩展名，大小写敏感）**。不做内容哈希。书身份只由文件名决定：在 NAS 文件管理器里改名视为新书，旧进度不自动迁移；应用内「重命名」保持书 id 与进度。
+- 全局默认阅读方向的唯一真相源是 `defaults.reading_direction`；设置页修改写回此处。SQLite `settings` 只存密码哈希等应用状态，不存书库元数据。
+- 阅读方向优先级：书的 `reading_direction` > `defaults.reading_direction` > 内置 `rtl`。
+- `title` 缺省取文件名解析结果；`title_aliases` 用于搜索与其他语言标题。
+- `author` 缺省取 `[作者]`；`authors` 映射把别名归一到规范名，界面按规范名分组。
+- 改名整本时同步迁移 YAML 键；外部改名会产生孤儿条目，设置页可见并支持重新绑定或删除。
+- 程序写入采用临时文件 + fsync + 原子替换；写入前重新读取文件，单写者互斥。手改文件在每次读取时按 mtime 重新加载。程序重写后 YAML 注释与键顺序可能丢失，数据不丢。
+- 未知字段原样保留（向前兼容）。
+
+### 6.2 文件名解析
+
+输入：`[rokkaku yasosuke] 我要让你彻底融化（无码）.zip`
+
+- 去掉扩展名。
+- 取开头连续的方括号组：`[...]` 或 `【...】`。第一组为作者；其余组忽略或并入别名。
+- 剩余部分为标题，保留全角括号等原字符。
+- 无方括号：整名为标题，作者记为「未知作者」。
+- 解析结果写入 `parsed_author` / `parsed_title`，并记录 `parse_version`；解析规则升级后可重算。
+- YAML 中的 `author` / `title` 覆盖解析结果。
+
+### 6.3 SQLite（`/data/paper-pavilion.db`）
+
+```sql
+books(
+  id INTEGER PRIMARY KEY,
+  filename TEXT UNIQUE NOT NULL,
+  size INTEGER NOT NULL,
+  mtime INTEGER NOT NULL,
+  page_count INTEGER NOT NULL,
+  cover_entry TEXT,
+  parsed_title TEXT,
+  parsed_author TEXT,
+  parse_version INTEGER NOT NULL,
+  missing INTEGER NOT NULL DEFAULT 0,
+  deleted_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+progress(
+  book_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+  page_index INTEGER NOT NULL,
+  page_name TEXT NOT NULL,
+  finished INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+history(
+  id INTEGER PRIMARY KEY,
+  book_id INTEGER REFERENCES books(id) ON DELETE CASCADE,
+  opened_at INTEGER NOT NULL
+);
+
+bookmarks(
+  id INTEGER PRIMARY KEY,
+  book_id INTEGER REFERENCES books(id) ON DELETE CASCADE,
+  page_index INTEGER NOT NULL,
+  page_name TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+
+trash(
+  id INTEGER PRIMARY KEY,
+  book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+  original_filename TEXT NOT NULL,
+  stored_filename TEXT NOT NULL,
+  metadata_json TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  deleted_at INTEGER NOT NULL
+);
+
+settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
+```
+
+- WAL 模式、`busy_timeout=5000`、外键开启。
+- 整本删除采用软删除：`books.deleted_at` 非空即在回收站；书架、搜索、作者聚合一律过滤 `deleted_at IS NULL`。进度、书签、历史保留。
+- 标签、评分、作者别名只存 YAML；SQLite 不复制，读取时合并。搜索在内存/临时表中合并过滤（个人库规模，万级以内）。
+- 进度用页序号 + 页名双存：删页导致序号变化时按页名纠正，找不到则夹取到有效范围。
+
+## 7. 关键流程
+
+### 7.1 扫描
+
+1. 触发：启动时、手动按钮、`SCAN_INTERVAL` 定时（0 = 关闭）。
+2. 遍历根目录第一层，忽略 `.paper-pavilion` 与其他隐藏项；匹配 `*.zip`、`*.cbz`（大小写不敏感）。
+3. 打开 ZIP 读中央目录：统计图片页、确定封面候选、记录 size/mtime。不整包读取。
+4. 文件名解析 + upsert。已存在且 size/mtime 未变则跳过深度处理；新增则入缩略图队列。
+5. 数据库中已不在磁盘的书记 `missing=1`；文件恢复后清除。missing 书不在书架/搜索/作者页出现，只在设置页列出。YAML 条目一律保留。外部改名按新书处理，旧记录的进度保留但不迁移。
+6. 并发限制 2；扫描状态 `idle/running/done/error` 通过 `/api/scan/status` 轮询；同一时间只允许一个扫描。
+
+### 7.2 页列表与图片服务
+
+- 页 = ZIP 内图片扩展名白名单：`.jpg .jpeg .png .webp .gif .bmp`；跳过目录项、`__MACOSX/`、`.DS_Store` 与隐藏文件。
+- 排序：对完整条目名做自然排序（数字块按数值比较，大小写不敏感，稳定）。
+- 条目名解码：ZIP 标志位标明 UTF-8 则直接使用；否则尝试 UTF-8 校验，失败按 GBK 解码用于显示。**所有写操作按条目索引定位**，不依赖显示名。
+- 打开缓存：按「路径 + mtime」缓存 `zip.Reader` 的 LRU（上限 4），文件变化即失效。
+- 图片接口：`GET /api/books/{id}/pages/{index}/image`，流式拷贝，不整页载入内存；`Content-Type` 按扩展名；`ETag` = mtime + size + index；`Cache-Control: private, max-age=86400, immutable`。
+- 可选 `?w=1280`：按宽度生成 JPEG 派生图，缓存于 `/data/pages/`，LRU 上限 500 MB；桌面默认原图，手机默认 `w=1600`。生成失败回退原图。
+
+### 7.3 缩略图
+
+- 后台队列，并发 2；封面目标宽 480，页缩略图宽 160；JPEG quality 82；存 `/data/thumbs/<book_id>-<mtime>-<entry_index>.jpg`。
+- 封面缺省 = 自然排序第一页，或 YAML `cover` 指定条目；封面变化时作废旧缓存。
+- 解码失败显示占位图，不阻塞扫描。
+
+### 7.4 阅读进度、历史、书签
+
+- 打开书时写一条 history（同一本书 30 分钟内去重）。
+- 阅读中页码变化后 1 秒防抖 `PUT /api/books/{id}/progress`；到最后一页标记 finished。
+- 书架「继续阅读」取最近进度未完成的 6 本。
+- 书签增删查：按书、按页。
+- 所有状态服务端存储，桌面与手机同步。
+
+### 7.5 页删除 / 重命名
+
+1. 界面二次确认（删除页不可恢复）。
+2. 获 per-book 写锁；读取源 ZIP。
+3. 在**同目录**创建临时文件，逐条目复制；删除时跳过目标条目，重命名时替换该条目的名字（保持顺序与其余条目元数据）。新名称禁止 `/`、`\`、空名，保留原扩展名（可改主名）。
+4. fsync、关闭、`os.Rename` 原子替换；更新 size/mtime/page_count。
+5. 更新进度：删当前页则停到同位置下一页；最后一页被删则回退一页。
+6. 封面若被删/改名，重置封面候选并作废缩略图。
+7. 任一步失败：删除临时文件，原 ZIP 不动。启动时清理遗留临时文件。
+
+### 7.6 整本重命名
+
+- 只改根目录下的文件名，不移动目录。新名做路径分隔符与保留名校验；目标已存在则拒绝。
+- 成功后同步修改 YAML 键与数据库 `filename`；书 id 不变，进度/书签保留。
+
+### 7.7 整本删除与回收站
+
+- 把 ZIP 移到 `/library/.paper-pavilion/trash/<UTC 时间戳>-<原文件名>`（同文件系统原子 rename）。
+- 软删除：写 `books.deleted_at`，插入 `trash` 行（含 `book_id` 与 YAML 条目快照），从 `library.yaml` 移除该书条目。进度、书签、历史保留。
+- 书架、搜索、作者聚合过滤 `deleted_at IS NULL`；回收站列表显示原文件名、大小、删除时间。
+- 恢复：文件移回根目录并清 `deleted_at`，元数据写回 YAML。原名被占用时自动追加 ` (restored N)`，同步更新数据库文件名与 YAML 键；书 id 不变，进度与书签继续可用。
+- 永久删除：删文件、`trash` 行与 `books` 行，进度/书签级联清除。
+
+### 7.8 元数据编辑
+
+- `PATCH /api/books/{id}/metadata` 接收部分字段；校验评分 1-5、标签去重、方向枚举。
+- 流程：加锁 → 重读 YAML → 修改该书条目 → 原子写回 → 返回合并结果。
+- 外部编辑器同时修改时，以最后一次写入为准；写入前重读可最大限度减少覆盖。程序不做三方合并。
+
+## 8. 阅读器
+
+### 8.1 显示模式
+
+- 单页；双页对开（桌面默认双页，手机默认单页，可切）。
+- 阅读方向：`rtl`（默认，日漫）或 `ltr`；每本可覆盖，阅读器内可即时切换并写回 YAML。
+- 对开配对：默认「封面单页」——第 1 页单独显示，随后 `(2,3) (4,5) ...`；RTL 时视觉顺序为右页在前。尾页落单时单独显示。YAML `double_page_cover_single: false` 可改为从第 1 页开始两两配对。
+- 适配模式：整页 / 适配宽 / 适配高 / 原始大小；滚轮或按钮切换。默认整页。
+
+### 8.2 交互
+
+桌面：
+
+- 翻页：`←/→`（随阅读方向反转）、`Space` / `Shift+Space`、`PageUp/PageDown`、滚轮（普通滚动翻页）。
+- `Home/End` 首尾页；`F` 全屏；`D` 切换双页；`T` 缩略图抽屉；`Esc` 退出全屏/关闭抽屉。
+- 缩放：`Ctrl/Cmd + 滚轮`、`+/-`；拖拽平移；双击在「适配整页」与「100%/2x」间切换。
+- 单击左右半屏翻页（可关，避免误触）。
+
+手机：
+
+- 左右滑动翻页；单击左右区域翻页；双击缩放；双指捏合缩放；放大后单指拖动平移。
+- 顶部/底部工具栏自动隐藏，点按中间区域呼出。
+- 页面使用 `<img>` + CSS transform，避免 Canvas 兼容问题。
+
+通用：
+
+- 预加载前后各 2 页（`new Image()`）。
+- 底部进度条可拖动跳页；页码显示「当前 / 总数」。
+- 缩略图抽屉：网格、当前页高亮、点击跳转；长按/右键菜单提供「重命名页」「删除页」。
+- 书签按钮记录当前页；书签列表可跳转删除。
+- 读完后展示「已读完」并可返回书架。
+
+### 8.3 页面操作后的状态
+
+- 删除/改名成功后重新拉取页列表；当前页索引按页名重定位，失败则夹取。
+- 大包重写期间显示阻塞进度提示；期间该书禁止再次写操作与翻页请求（读请求等待锁释放或返回 409）。
+
+## 9. 界面与信息架构
+
+- **书架首页**：继续阅读（横滑卡片）、最近添加、作者索引（头像/首字 + 作品数）、全部漫画入口、搜索框、标签与评分筛选。
+- **作者页**：该作者全部作品封面网格，按标题/添加时间/评分排序。
+- **全部漫画**：封面网格 + 列表切换；搜索标题/别名/作者/标签；筛选标签、评分、阅读状态（未读/在读/读完，由进度派生）。
+- **书详情**：封面、标题与别名、作者、标签、评分、页数、文件大小、阅读按钮、元数据编辑、重命名、删除。
+- **阅读器**：全屏沉浸，独立路由，工具栏半透明浮层。
+- **设置**：扫描与状态、`library.yaml` 路径说明、孤儿元数据、回收站、账户与退出、关于。
+- **视觉**：纸感暖白底 + 墨色文字，深色模式跟随系统；封面圆角、留白充足；移动端底部导航。
+
+## 10. HTTP API（v1）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/auth/login` | 密码登录，设 HttpOnly 会话 |
+| POST | `/api/auth/logout` | 退出 |
+| GET | `/api/auth/status` | 是否已初始化、是否已登录 |
+| POST | `/api/auth/setup` | 首次设置密码 |
+| GET | `/api/books` | 列表；`q/tag/author/rating/sort/status` |
+| GET | `/api/books/{id}` | 详情（合并 YAML） |
+| PATCH | `/api/books/{id}/metadata` | 编辑元数据 |
+| POST | `/api/books/{id}/rename` | 整本重命名 |
+| DELETE | `/api/books/{id}` | 移入回收站 |
+| GET | `/api/authors` | 作者聚合 |
+| GET | `/api/books/{id}/pages` | 页列表（索引、显示名、尺寸可选） |
+| GET | `/api/books/{id}/pages/{index}/image` | 流式页面；`w` 可选 |
+| PATCH | `/api/books/{id}/pages/{index}` | 页重命名 |
+| DELETE | `/api/books/{id}/pages/{index}` | 页删除 |
+| GET/PUT | `/api/books/{id}/progress` | 读写进度 |
+| GET/POST/DELETE | `/api/books/{id}/bookmarks` | 书签 |
+| GET | `/api/history` | 历史 |
+| GET | `/api/trash` | 回收站列表 |
+| POST | `/api/trash/{id}/restore` | 恢复 |
+| DELETE | `/api/trash/{id}` | 永久删除 |
+| POST | `/api/scan` | 触发扫描 |
+| GET | `/api/scan/status` | 扫描状态 |
+| GET/PATCH | `/api/settings` | 应用级设置（账户等）；阅读默认方向写 `library.yaml` |
+| GET | `/healthz` | 健康检查 |
+
+- 错误统一 `{ "error": "code", "message": "..." }`，中文提示由前端映射。
+- 修改类请求校验 `Origin` 与 `SameSite=Lax` 会话，防 CSRF。
+- 支持 `BASE_PATH`：所有路由挂在前缀下，前端构建注入相同 base。
+
+## 11. 认证与安全
+
+- 单用户。首次启动无密码时进入 `/setup` 设置；环境变量 `AUTH_PASSWORD` 可预置；`AUTH_DISABLED=true` 可关闭（仅限可信内网，界面显红字警告）。
+- 密码用 argon2id 哈希；登录限速（同 IP 5 次/分钟，指数退避）。
+- 会话：32 字节随机 token，仅存哈希；HttpOnly、SameSite=Lax、Secure（HTTPS 时）；30 天滚动过期。
+- 文件名/页名校验：拒绝路径分隔符、`..`、控制字符；绝不把 ZIP 条目名拼成文件系统路径。
+- 容器以非 root 运行；`PUID/PGID` 入口脚本降权；文件权限错误时给出明确提示。
+- 无任何出站网络请求。
+
+## 12. 部署
+
+```yaml
+services:
+  paper-pavilion:
+    image: paper-pavilion:latest
+    container_name: paper-pavilion
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      LIBRARY_DIR: /library
+      DATA_DIR: /data
+      SCAN_INTERVAL: "0"      # 例：30m
+      # AUTH_PASSWORD: "change-me"
+    volumes:
+      - /volume1/comics:/library       # 读写
+      - ./paper-pavilion-data:/data    # 读写
+    restart: unless-stopped
+```
+
+- 环境变量：`PORT`、`LIBRARY_DIR`、`DATA_DIR`、`BASE_PATH`、`AUTH_PASSWORD`、`AUTH_DISABLED`、`SCAN_INTERVAL`、`SCAN_ON_START`、`PUID`、`PGID`、`TZ`。
+- Dockerfile 多阶段：Node 构建前端 → Go 构建（`CGO_ENABLED=0`）→ 运行镜像；暴露 8080；`HEALTHCHECK /healthz`。
+- 镜像目标 < 80 MB；同时输出 `linux/amd64` 与 `linux/arm64`。
+- 备份建议：`library.yaml` + `/data`（数据库与缓存）；缩略图缓存可丢。
+
+## 13. 性能预算
+
+- 常驻内存 < 150 MB（上限 200 MB）；SQLite WAL。
+- 扫描并发 2；缩略图并发 2；单页流式输出，无整页缓冲。
+- ZIP 打开缓存 LRU 4；页派生图缓存 500 MB；缩略图缓存无硬上限（小文件），随书删除清理。
+- 大 ZIP（>2 GB）重写可能耗时数十秒：前端显示进度，服务端逐条复制并定期写进度到内存状态；不阻塞其他书。
+- 手机默认下采样宽度 1600，降低蜂窝/弱 Wi-Fi 流量。
+
+## 14. 错误与边界
+
+- ZIP 加密：不支持，书详情提示「加密压缩包」。
+- ZIP 损坏/无法读取：标记错误，不阻止其他书扫描。
+- 包内零图片：占位封面，详情提示。
+- 包内多层目录：扁平化后自然排序；`__MACOSX`、`.DS_Store`、隐藏项忽略。
+- 重复文件名（大小写差异）在大小写敏感文件系统可共存：以完整文件名为键；大小写不敏感文件系统上不可能出现。
+- 外部改名/移走：标记 `missing`，元数据保留；设置页提供孤儿清理。
+- 重写期间断电/崩溃：原文件未替换则完好；临时文件启动时清理；替换后写库失败则下次扫描按 mtime 修复。
+- 磁盘满：写操作失败并提示，原 ZIP 保留。
+- 时钟/时区：数据库存 Unix 时间戳，界面按 `TZ` 显示。
+
+## 15. 测试
+
+- Go 单元：文件名解析（方括号、全角、无作者、特殊字符）、自然排序、GBK 条目名、ZIP 重写（删除/改名/顺序/失败回滚）、YAML 合并与原子写、回收站恢复、进度夹取。
+- 集成：临时目录生成 ZIP，httptest 跑扫描→列表→页读取→删页→改名→整本删除恢复。
+- 前端：Vitest 测工具函数；Playwright 冒烟（登录、书架、阅读翻页、双页切换、进度恢复）。
+- 手动：桌面 Chrome/Safari、手机 iOS Safari/Android Chrome；大 ZIP（>1 GB）与含 GBK 文件名的包。
+- 性能：J4125 上测冷扫描 1000 个 ZIP、缩略图生成、翻页首字节时间。
+- 验收环境：开发机为 arm64 Mac；用 `docker buildx` 产出 amd64 镜像。J4125 真机指标（常驻内存、冷扫耗时、翻页首字节）需部署到用户 NAS 后执行。未接入 NAS 前，M1–M3 以本地运行 + 交叉构建验证；真机验收作为 M4 的独立任务，不阻塞前三个里程碑。
+
+## 16. 里程碑
+
+1. **M1 骨架与索引**：Go 服务、SQLite、扫描、文件名解析、`library.yaml` 读写、书架列表与作者页、Docker 初版。
+2. **M2 阅读与进度**：ZIP 页流式、阅读器（单页/双页/缩放/键盘/触摸）、缩略图、进度/历史/继续阅读、书签。
+3. **M3 写操作**：页删除/重命名、整本重命名/删除、回收站、元数据编辑界面。
+4. **M4 打磨**：搜索/标签/评分筛选、认证、手机适配细节、BASE_PATH、错误提示、测试补齐、镜像瘦身。
+
+每个里程碑结束都应可运行、可部署、可回退。
+
+## 17. 留给建造者决定
+
+- 缩略图尺寸、缓存淘汰策略的具体参数。
+- 对开配对的极端情况（总页数、封面单页开关）的默认值微调。
+- YAML 重写是否用 `yaml.v3 Node` 保留注释与键序。
+- 会话时长、密码重置方式（环境变量覆盖 / 删除数据库）。
+- 前端组件拆分与视觉细节；是否加入基础翻页过渡动画。
+- 扫描时是否预读图片尺寸（用于占位比例）；默认不预读。
+
+## 18. 已由本设计确定、无需再问的选择
+
+- 仅 ZIP/CBZ；仅根目录；仅单用户。
+- 元数据混合模型：YAML 存书信息，SQLite 存进度/历史/书签/回收站。
+- 评分 1–5；标签自由文本。
+- 阅读方向默认 RTL，可按书覆盖。
+- 页删除不可恢复；整本删除进回收站。
+- 整本「重命名」指改 ZIP 文件名，显示标题在元数据里单独改。
+- 缩略图用 JPEG，避免 CGO 与 WebP 编码依赖。
+- Go + React 单二进制、无 CGO。
