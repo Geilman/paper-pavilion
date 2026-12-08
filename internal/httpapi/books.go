@@ -58,8 +58,8 @@ func (d Deps) listBooks(w http.ResponseWriter, r *http.Request) {
 
 func (d Deps) getBook(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "书目不存在")
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "bad_request", "书目标识无效")
 		return
 	}
 	book, err := d.Store.GetBook(r.Context(), id)

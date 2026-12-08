@@ -258,3 +258,19 @@ func writeTestZip(t *testing.T, dir, name string) {
 func itoa64(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
+
+func TestGetBookRejectsInvalidID(t *testing.T) {
+	d := newTestDeps(t, "")
+	h := New(d)
+	rec := doRequest(t, h, http.MethodGet, "/api/books/not-a-number")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body.String())
+	}
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["error"] != "bad_request" {
+		t.Fatalf("error = %q, want bad_request", body["error"])
+	}
+}

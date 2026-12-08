@@ -57,9 +57,21 @@ func serveSPA(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 	if name != "" && name != "." {
 		if _, err := fs.Stat(webui.FS(), name); err == nil {
+			switch {
+			case strings.HasPrefix(name, "assets/"):
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			case strings.HasPrefix(name, "fonts/"):
+				w.Header().Set("Cache-Control", "public, max-age=604800")
+			}
 			assets.ServeHTTP(w, r)
 			return
 		}
+	}
+	// A missing asset (anything with a file extension) is a real 404, not a
+	// client-side route. Serving index.html here would hide broken assets.
+	if path.Ext(name) != "" {
+		http.NotFound(w, r)
+		return
 	}
 	index, err := fs.ReadFile(webui.FS(), "index.html")
 	if err != nil {
@@ -67,5 +79,6 @@ func serveSPA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = w.Write(index)
 }

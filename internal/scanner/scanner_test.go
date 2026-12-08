@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"paper-pavilion/internal/library"
 	"paper-pavilion/internal/model"
 	"paper-pavilion/internal/store"
 )
@@ -233,4 +234,89 @@ func booksByName(books []model.Book) map[string]model.Book {
 		out[b.Filename] = b
 	}
 	return out
+}
+
+func TestScanKeepsBookWhenArchiveBecomesUnreadable(t *testing.T) {
+	libDir := t.TempDir()
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	ctx := context.Background()
+
+	const name = "损坏测试.zip"
+	writeZipFile(t, libDir, name, 1)
+	sc := New(st, libDir)
+	if _, err := sc.Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(libDir, name)
+	if err := os.WriteFile(path, []byte("not a zip anymore"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(path, later, later); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := sc.Scan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Errors != 1 {
+		t.Fatalf("errors = %d, want 1", res.Errors)
+	}
+	book, err := st.GetBookByFilename(ctx, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if book.Missing {
+		t.Fatal("existing book with unreadable archive must not be marked missing")
+	}
+}
+
+func TestScanReparsesBooksWithOldParseVersion(t *testing.T) {
+	libDir := t.TempDir()
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	ctx := context.Background()
+
+	const name = "[作者] 书名.zip"
+	writeZipFile(t, libDir, name, 1)
+	info, err := os.Stat(filepath.Join(libDir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.UpsertBook(ctx, model.Book{
+		Filename:     name,
+		Size:         info.Size(),
+		Mtime:        info.ModTime().Unix(),
+		PageCount:    1,
+		ParsedTitle:  "旧标题",
+		ParsedAuthor: "旧作者",
+		ParseVersion: 0,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sc := New(st, libDir)
+	res, err := sc.Scan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Updated != 1 {
+		t.Fatalf("updated = %d, want 1", res.Updated)
+	}
+	book, err := st.GetBookByFilename(ctx, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if book.ParseVersion != library.ParseVersion || book.ParsedTitle != "书名" || book.ParsedAuthor != "作者" {
+		t.Fatalf("book = %+v", book)
+	}
 }

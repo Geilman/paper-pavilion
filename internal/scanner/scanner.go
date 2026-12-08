@@ -120,11 +120,14 @@ func (s *Scanner) scan(ctx context.Context) (Result, error) {
 		}
 		size := info.Size()
 		mtime := info.ModTime().Unix()
+		// The file exists, so any existing row must stay out of the missing
+		// set even if reading the archive fails below.
+		seen = append(seen, name)
 
 		existing, err := s.st.GetBookByFilename(ctx, name)
 		switch {
-		case err == nil && existing.Size == size && existing.Mtime == mtime && !existing.Missing:
-			seen = append(seen, name)
+		case err == nil && existing.Size == size && existing.Mtime == mtime &&
+			existing.ParseVersion == library.ParseVersion && !existing.Missing:
 			continue
 		case err != nil && !errors.Is(err, store.ErrNotFound):
 			res.Errors++
@@ -164,7 +167,6 @@ func (s *Scanner) scan(ctx context.Context) (Result, error) {
 		} else {
 			res.Updated++
 		}
-		seen = append(seen, name)
 	}
 
 	if err := s.st.MarkMissingExcept(ctx, seen); err != nil {

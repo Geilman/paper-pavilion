@@ -31,6 +31,7 @@ export default function Bookshelf() {
 
   const startPolling = useCallback(() => {
     setScanning(true)
+    setScanStatus(null)
     const token = ++pollToken.current
     let idlePolls = 0
 
@@ -77,6 +78,22 @@ export default function Bookshelf() {
       if (pollTimer.current !== null) window.clearTimeout(pollTimer.current)
     }
   }, [])
+
+  // A scan started by SCAN_ON_START runs before the page opens; resume
+  // polling so the shelf refreshes without a manual reload.
+  useEffect(() => {
+    let active = true
+    void fetchScanStatus()
+      .then((status) => {
+        if (active && status.state === "running") startPolling()
+      })
+      .catch(() => {
+        // The shelf still works without scan status.
+      })
+    return () => {
+      active = false
+    }
+  }, [startPolling])
 
   const handleScan = async () => {
     if (scanning) return

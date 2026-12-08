@@ -131,6 +131,13 @@ func TestDecodeEntryNameFallsBackToRawName(t *testing.T) {
 	}
 }
 
+func TestDecodeEntryNameLeavesValidUTF8WithoutFlag(t *testing.T) {
+	f := &zip.File{FileHeader: zip.FileHeader{Name: "封面.jpg", NonUTF8: true}}
+	if got := DecodeEntryName(f); got != "封面.jpg" {
+		t.Fatalf("DecodeEntryName = %q, want 封面.jpg", got)
+	}
+}
+
 func TestNaturalLess(t *testing.T) {
 	cases := []struct {
 		a, b string

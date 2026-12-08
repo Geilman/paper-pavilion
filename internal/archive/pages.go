@@ -6,6 +6,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/encoding/simplifiedchinese"
 
@@ -32,7 +33,7 @@ func IsImageEntry(name string) bool {
 // DecodeEntryName returns the display name for a ZIP entry, decoding GBK when
 // the entry is not flagged as UTF-8. Undecodable names fall back to raw bytes.
 func DecodeEntryName(f *zip.File) string {
-	if !f.NonUTF8 {
+	if !f.NonUTF8 || utf8.ValidString(f.Name) {
 		return f.Name
 	}
 	decoded, err := simplifiedchinese.GBK.NewDecoder().Bytes([]byte(f.Name))
