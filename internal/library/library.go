@@ -258,11 +258,12 @@ func (l *Library) writeLocked() error {
 
 // Resolved is one book's effective metadata after merging YAML over parsing.
 type Resolved struct {
-	Book      model.Book
-	Meta      BookMeta
-	Title     string
-	Author    string
-	Direction string
+	Book                  model.Book
+	Meta                  BookMeta
+	Title                 string
+	Author                string
+	Direction             string
+	DoublePageCoverSingle bool
 }
 
 // Resolve merges a book's parsed fields with library metadata.
@@ -291,7 +292,19 @@ func Resolve(b model.Book, d Data) Resolved {
 		dir = "rtl"
 	}
 
-	return Resolved{Book: b, Meta: meta, Title: title, Author: author, Direction: dir}
+	doubleCoverSingle := true
+	if meta.DoublePageCoverSingle != nil {
+		doubleCoverSingle = *meta.DoublePageCoverSingle
+	}
+
+	return Resolved{
+		Book:                  b,
+		Meta:                  meta,
+		Title:                 title,
+		Author:                author,
+		Direction:             dir,
+		DoublePageCoverSingle: doubleCoverSingle,
+	}
 }
 
 // CanonicalAuthor maps an alias to its canonical author name.

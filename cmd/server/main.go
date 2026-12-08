@@ -14,6 +14,7 @@ import (
 	"paper-pavilion/internal/library"
 	"paper-pavilion/internal/scanner"
 	"paper-pavilion/internal/store"
+	"paper-pavilion/internal/thumbs"
 )
 
 func main() {
@@ -39,6 +40,10 @@ func main() {
 		log.Fatalf("无法读取 library.yaml: %v", err)
 	}
 	sc := scanner.New(st, cfg.LibraryDir)
+	th, err := thumbs.New(filepath.Join(cfg.DataDir, "thumbs"))
+	if err != nil {
+		log.Fatalf("无法初始化缩略图缓存: %v", err)
+	}
 
 	ctx := context.Background()
 	if cfg.ScanOnStart {
@@ -59,7 +64,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Library: lib, Scanner: sc}),
+		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Library: lib, Scanner: sc, Thumbs: th}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

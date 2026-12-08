@@ -4,6 +4,7 @@ import Layout from "./components/Layout"
 import AllBooks from "./pages/AllBooks"
 import AuthorPage from "./pages/AuthorPage"
 import Bookshelf from "./pages/Bookshelf"
+import Reader from "./pages/Reader"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +36,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
+          <Route path="books/:id/read" element={<Reader />} />
           <Route element={<Layout />}>
             <Route index element={<Bookshelf />} />
             <Route path="books" element={<AllBooks />} />

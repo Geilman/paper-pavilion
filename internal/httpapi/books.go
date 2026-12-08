@@ -13,15 +13,16 @@ import (
 )
 
 type bookDTO struct {
-	ID        int64    `json:"id"`
-	Filename  string   `json:"filename"`
-	Title     string   `json:"title"`
-	Author    string   `json:"author"`
-	Tags      []string `json:"tags"`
-	Rating    int      `json:"rating"`
-	PageCount int      `json:"pageCount"`
-	Direction string   `json:"direction"`
-	Missing   bool     `json:"missing"`
+	ID                    int64    `json:"id"`
+	Filename              string   `json:"filename"`
+	Title                 string   `json:"title"`
+	Author                string   `json:"author"`
+	Tags                  []string `json:"tags"`
+	Rating                int      `json:"rating"`
+	PageCount             int      `json:"pageCount"`
+	Direction             string   `json:"direction"`
+	DoublePageCoverSingle bool     `json:"doublePageCoverSingle"`
+	Missing               bool     `json:"missing"`
 }
 
 func toBookDTO(r library.Resolved) bookDTO {
@@ -30,15 +31,16 @@ func toBookDTO(r library.Resolved) bookDTO {
 		tags = []string{}
 	}
 	return bookDTO{
-		ID:        r.Book.ID,
-		Filename:  r.Book.Filename,
-		Title:     r.Title,
-		Author:    r.Author,
-		Tags:      tags,
-		Rating:    r.Meta.Rating,
-		PageCount: r.Book.PageCount,
-		Direction: r.Direction,
-		Missing:   r.Book.Missing,
+		ID:                    r.Book.ID,
+		Filename:              r.Book.Filename,
+		Title:                 r.Title,
+		Author:                r.Author,
+		Tags:                  tags,
+		Rating:                r.Meta.Rating,
+		PageCount:             r.Book.PageCount,
+		Direction:             r.Direction,
+		DoublePageCoverSingle: r.DoublePageCoverSingle,
+		Missing:               r.Book.Missing,
 	}
 }
 

@@ -53,7 +53,64 @@ func Open(dataDir string) (*Store, error) {
 			return nil, fmt.Errorf("apply schema: %w", err)
 		}
 	}
+	if err := migrate(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate schema: %w", err)
+	}
 	return &Store{db: db}, nil
+}
+
+// migrate adds columns introduced after the first release. SQLite cannot add
+// several columns in one statement, and CREATE TABLE IF NOT EXISTS leaves old
+// tables untouched, so each column is checked and added separately.
+func migrate(db *sql.DB) error {
+	columns := []struct {
+		table  string
+		column string
+		ddl    string
+	}{
+		{"progress", "page_name", `ALTER TABLE progress ADD COLUMN page_name TEXT NOT NULL DEFAULT ''`},
+		{"progress", "finished", `ALTER TABLE progress ADD COLUMN finished INTEGER NOT NULL DEFAULT 0`},
+		{"bookmarks", "page_name", `ALTER TABLE bookmarks ADD COLUMN page_name TEXT NOT NULL DEFAULT ''`},
+	}
+	for _, c := range columns {
+		ok, err := hasColumn(db, c.table, c.column)
+		if err != nil {
+			return err
+		}
+		if ok {
+			continue
+		}
+		if _, err := db.Exec(c.ddl); err != nil {
+			return fmt.Errorf("add %s.%s: %w", c.table, c.column, err)
+		}
+	}
+	return nil
+}
+
+func hasColumn(db *sql.DB, table, column string) (bool, error) {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return false, fmt.Errorf("table info %s: %w", table, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			cid     int
+			name    string
+			typ     string
+			notnull int
+			dflt    sql.NullString
+			pk      int
+		)
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			return false, fmt.Errorf("scan table info %s: %w", table, err)
+		}
+		if name == column {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 // Close closes the database.

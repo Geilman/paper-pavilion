@@ -1,4 +1,5 @@
-import type { Book } from "../api/client"
+import { Link } from "react-router-dom"
+import { coverUrl, type Book } from "../api/client"
 import { gradientFor, initialOf } from "../lib/utils"
 
 export function RatingStars({ rating }: { rating: number }) {
@@ -20,7 +21,7 @@ export default function BookCard({ book }: { book: Book }) {
   const { from, to } = gradientFor(label)
 
   return (
-    <article className="group">
+    <Link to={`/books/${book.id}/read`} className="group block" aria-label={`阅读 ${label}`}>
       <div
         className="relative aspect-[3/4] overflow-hidden rounded-xl shadow-sm ring-1 ring-ink/10 transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
         style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
@@ -28,7 +29,19 @@ export default function BookCard({ book }: { book: Book }) {
         <span className="absolute inset-0 flex items-center justify-center font-serif text-4xl text-white/85 drop-shadow-sm">
           {initialOf(label)}
         </span>
+        <img
+          src={coverUrl(book.id)}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={(event) => {
+            event.currentTarget.style.display = "none"
+          }}
+        />
         <span className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/25 to-transparent" />
+        <span className="absolute inset-x-0 bottom-0 flex translate-y-1 items-center justify-center bg-black/45 py-1.5 text-xs text-white/90 opacity-0 backdrop-blur-sm transition group-hover:translate-y-0 group-hover:opacity-100">
+          开始阅读
+        </span>
       </div>
 
       <h3 className="mt-2 line-clamp-2 text-sm font-medium leading-snug" title={book.title}>
@@ -39,6 +52,6 @@ export default function BookCard({ book }: { book: Book }) {
         <span className="whitespace-nowrap">{book.pageCount} 页</span>
         <RatingStars rating={book.rating} />
       </div>
-    </article>
+    </Link>
   )
 }

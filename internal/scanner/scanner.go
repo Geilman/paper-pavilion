@@ -40,8 +40,8 @@ type Scanner struct {
 	st     *store.Store
 	libDir string
 
-	mu     sync.Mutex
-	status Status
+	mu      sync.Mutex
+	status  Status
 	running atomic.Bool
 }
 

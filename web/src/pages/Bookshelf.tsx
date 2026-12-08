@@ -3,11 +3,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import {
   ApiError,
+  coverUrl,
   fetchAuthors,
   fetchBooks,
+  fetchContinue,
   fetchScanStatus,
   triggerScan,
   type AuthorCount,
+  type ContinueItem,
   type ScanStatus,
 } from "../api/client"
 import BookCard from "../components/BookCard"
@@ -22,6 +25,11 @@ export default function Bookshelf() {
 
   const booksQuery = useQuery({ queryKey: ["books"], queryFn: fetchBooks })
   const authorsQuery = useQuery({ queryKey: ["authors"], queryFn: fetchAuthors })
+  const continueQuery = useQuery({
+    queryKey: ["continue"],
+    queryFn: () => fetchContinue(8),
+    refetchOnMount: "always",
+  })
 
   const [scanning, setScanning] = useState(false)
   const [scanStatus, setScanStatus] = useState<ScanStatus | null>(null)
@@ -140,6 +148,8 @@ export default function Bookshelf() {
         )}
       </header>
 
+      {(continueQuery.data ?? []).length > 0 && <ContinueShelf items={continueQuery.data ?? []} />}
+
       {booksQuery.isError ? (
         <ErrorPanel
           message={booksQuery.error instanceof ApiError ? booksQuery.error.message : "书库加载失败"}
@@ -198,6 +208,68 @@ export default function Bookshelf() {
         </section>
       )}
     </div>
+  )
+}
+
+function ContinueShelf({ items }: { items: ContinueItem[] }) {
+  return (
+    <section aria-labelledby="continue-heading">
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="continue-heading" className="font-serif text-lg font-semibold">
+          继续阅读
+        </h2>
+        <span className="text-xs text-ink-soft">接着上次的进度</span>
+      </div>
+      <div className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+        {items.map(({ book, progress }) => {
+          const percent =
+            book.pageCount > 0
+              ? Math.min(100, Math.round(((progress.page + 1) / book.pageCount) * 100))
+              : 0
+          return (
+            <Link
+              key={book.id}
+              to={`/books/${book.id}/read`}
+              className="flex w-64 shrink-0 snap-start gap-3 rounded-xl border border-ink/10 bg-white/40 p-2.5 transition hover:border-ink/25 hover:bg-white/70 dark:bg-white/5 dark:hover:bg-white/10"
+            >
+              <span className="relative h-24 w-16 shrink-0 overflow-hidden rounded-md bg-paper-deep">
+                <img
+                  src={coverUrl(book.id, 160)}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none"
+                  }}
+                />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+                <span className="min-w-0">
+                  <span className="line-clamp-2 text-sm font-medium leading-snug">
+                    {book.title || book.filename}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-ink-soft">{book.author}</span>
+                </span>
+                <span>
+                  <span className="flex items-baseline justify-between text-xs text-ink-soft">
+                    <span>
+                      第 {progress.page + 1} / {book.pageCount} 页
+                    </span>
+                    <span className="tabular-nums">{percent}%</span>
+                  </span>
+                  <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-ink/10">
+                    <span
+                      className="block h-full rounded-full bg-seal/75"
+                      style={{ width: `${percent}%` }}
+                    />
+                  </span>
+                </span>
+              </span>
+            </Link>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 

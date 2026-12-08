@@ -3,6 +3,7 @@ package archive
 import (
 	"archive/zip"
 	"errors"
+	"io"
 	"path"
 	"sort"
 	"strings"
@@ -62,7 +63,7 @@ func ListPages(p string) ([]model.Page, error) {
 		if !IsImageEntry(f.Name) || isJunkEntry(f.Name) {
 			continue
 		}
-		pages = append(pages, model.Page{Name: DecodeEntryName(f), Size: f.UncompressedSize64})
+		pages = append(pages, model.Page{Name: DecodeEntryName(f), RawName: f.Name, Size: f.UncompressedSize64})
 	}
 
 	sort.SliceStable(pages, func(i, j int) bool {
@@ -84,4 +85,46 @@ func isJunkEntry(name string) bool {
 		}
 	}
 	return false
+}
+
+// ErrPageNotFound is returned when the requested entry is not in the archive.
+var ErrPageNotFound = errors.New("page not found")
+
+type entryReadCloser struct {
+	io.ReadCloser
+	zip *zip.ReadCloser
+}
+
+func (e *entryReadCloser) Close() error {
+	err := e.ReadCloser.Close()
+	if cerr := e.zip.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// OpenEntry opens one archive entry by its raw ZIP name. The returned reader
+// keeps the archive open until Close.
+func OpenEntry(p, rawName string) (io.ReadCloser, error) {
+	zr, err := zip.OpenReader(p)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range zr.File {
+		if f.Name != rawName || f.FileInfo().IsDir() {
+			continue
+		}
+		if f.Flags&0x1 != 0 {
+			_ = zr.Close()
+			return nil, ErrEncrypted
+		}
+		rc, err := f.Open()
+		if err != nil {
+			_ = zr.Close()
+			return nil, err
+		}
+		return &entryReadCloser{ReadCloser: rc, zip: zr}, nil
+	}
+	_ = zr.Close()
+	return nil, ErrPageNotFound
 }

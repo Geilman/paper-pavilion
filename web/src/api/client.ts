@@ -9,7 +9,41 @@ export type Book = {
   rating: number
   pageCount: number
   direction: ReadingDirection
+  doublePageCoverSingle: boolean
   missing: boolean
+}
+
+export type Page = {
+  index: number
+  name: string
+  size: number
+}
+
+export type Progress = {
+  page: number
+  pageName: string
+  finished: boolean
+  updatedAt: string
+}
+
+export type Bookmark = {
+  id: number
+  page: number
+  pageName: string
+  note: string
+  createdAt: string
+}
+
+export type ContinueItem = {
+  book: Book
+  progress: Progress
+}
+
+export type HistoryItem = {
+  id: number
+  book: Book
+  page: number
+  openedAt: string
 }
 
 export type AuthorCount = {
@@ -107,4 +141,83 @@ export async function triggerScan(): Promise<void> {
 
 export async function fetchScanStatus(): Promise<ScanStatus> {
   return request<ScanStatus>("/scan/status")
+}
+
+export function coverUrl(bookId: number, width = 480): string {
+  return `${BASE}/books/${bookId}/cover?w=${width}`
+}
+
+export function pageImageUrl(bookId: number, index: number, width?: number): string {
+  const suffix = width ? `?w=${width}` : ""
+  return `${BASE}/books/${bookId}/pages/${index}/image${suffix}`
+}
+
+export async function fetchPages(bookId: number): Promise<Page[]> {
+  const data = await request<{ pages: Page[]; count: number }>(`/books/${bookId}/pages`)
+  return data.pages ?? []
+}
+
+export async function fetchProgress(bookId: number): Promise<Progress | null> {
+  try {
+    return await request<Progress>(`/books/${bookId}/progress`)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
+}
+
+export async function saveProgress(bookId: number, page: number, pageName: string): Promise<Progress> {
+  return request<Progress>(`/books/${bookId}/progress`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ page, pageName }),
+  })
+}
+
+export async function addHistory(bookId: number, page: number): Promise<void> {
+  await request<void>(`/books/${bookId}/history`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ page }),
+  })
+}
+
+export async function fetchContinue(limit = 12): Promise<ContinueItem[]> {
+  const data = await request<{ items: ContinueItem[] }>(`/continue?limit=${limit}`)
+  return data.items ?? []
+}
+
+export async function fetchHistory(limit = 20): Promise<HistoryItem[]> {
+  const data = await request<{ items: HistoryItem[] }>(`/history?limit=${limit}`)
+  return data.items ?? []
+}
+
+export async function fetchBookmarks(bookId: number): Promise<Bookmark[]> {
+  const data = await request<{ bookmarks: Bookmark[] }>(`/books/${bookId}/bookmarks`)
+  return data.bookmarks ?? []
+}
+
+export async function addBookmark(
+  bookId: number,
+  page: number,
+  pageName = "",
+  note = "",
+): Promise<Bookmark> {
+  return request<Bookmark>(`/books/${bookId}/bookmarks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ page, pageName, note }),
+  })
+}
+
+export async function deleteBookmark(bookId: number, bookmarkId: number): Promise<void> {
+  await request<void>(`/books/${bookId}/bookmarks/${bookmarkId}`, { method: "DELETE" })
+}
+
+export async function setDirection(bookId: number, direction: ReadingDirection): Promise<Book> {
+  return request<Book>(`/books/${bookId}/direction`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ direction }),
+  })
 }

@@ -12,6 +12,7 @@ import (
 	"paper-pavilion/internal/library"
 	"paper-pavilion/internal/scanner"
 	"paper-pavilion/internal/store"
+	"paper-pavilion/internal/thumbs"
 	"paper-pavilion/internal/webui"
 )
 
@@ -21,6 +22,7 @@ type Deps struct {
 	Store   *store.Store
 	Library *library.Library
 	Scanner *scanner.Scanner
+	Thumbs  *thumbs.Cache
 }
 
 // New builds the HTTP handler for the service.
@@ -34,7 +36,19 @@ func New(d Deps) http.Handler {
 	r.Route("/api", func(api chi.Router) {
 		api.Get("/books", d.listBooks)
 		api.Get("/books/{id}", d.getBook)
+		api.Get("/books/{id}/pages", d.listPages)
+		api.Get("/books/{id}/pages/{index}/image", d.pageImage)
+		api.Get("/books/{id}/cover", d.coverImage)
+		api.Get("/books/{id}/progress", d.getProgress)
+		api.Put("/books/{id}/progress", d.putProgress)
+		api.Post("/books/{id}/history", d.addHistory)
+		api.Get("/books/{id}/bookmarks", d.listBookmarks)
+		api.Post("/books/{id}/bookmarks", d.addBookmark)
+		api.Delete("/books/{id}/bookmarks/{bookmarkId}", d.deleteBookmark)
+		api.Put("/books/{id}/direction", d.setDirection)
 		api.Get("/authors", d.listAuthors)
+		api.Get("/history", d.listHistory)
+		api.Get("/continue", d.listContinue)
 		api.Post("/scan", d.startScan)
 		api.Get("/scan/status", d.scanStatus)
 		api.NotFound(func(w http.ResponseWriter, _ *http.Request) {

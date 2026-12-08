@@ -17,6 +17,7 @@ import (
 	"paper-pavilion/internal/model"
 	"paper-pavilion/internal/scanner"
 	"paper-pavilion/internal/store"
+	"paper-pavilion/internal/thumbs"
 )
 
 func newTestDeps(t *testing.T, yamlBody string) Deps {
@@ -37,11 +38,16 @@ func newTestDeps(t *testing.T, yamlBody string) Deps {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	sc := scanner.New(st, libDir)
+	th, err := thumbs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	return Deps{
 		Config:  config.Config{LibraryDir: libDir, DataDir: t.TempDir()},
 		Store:   st,
 		Library: lib,
 		Scanner: sc,
+		Thumbs:  th,
 	}
 }
 
