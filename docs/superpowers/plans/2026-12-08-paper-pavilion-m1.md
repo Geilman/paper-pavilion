@@ -850,12 +850,12 @@ git commit -m "build: add multi-stage Docker image and deployment docs"
 
 ## 里程碑验收
 
-- [ ] `go test ./...` 全绿。
-- [ ] `cd web && npm run build` 成功。
-- [ ] 本地 `go run ./cmd/server` 扫描样例库，书架显示书名与作者。
-- [ ] OrbStack `docker run` 后 `/healthz` 与 `/api/books` 正常。
-- [ ] 删除样例 ZIP 再扫描，书目从书架消失（missing），恢复文件后重新出现。
-- [ ] `library.yaml` 手改标题后刷新页面生效。
+- [x] `go test ./...` 全绿。
+- [x] `cd web && npm run build` 成功。
+- [x] 本地 `go run ./cmd/server` 扫描样例库，书架显示书名与作者。
+- [x] OrbStack `docker run` 后 `/healthz` 与 `/api/books` 正常（用本地 linux/arm64 二进制 + `alpine:3.22` 构建等价运行镜像验证；本机 registry mirror 故障，官方多阶段 Dockerfile 未能在本机完整构建）。
+- [x] 删除样例 ZIP 再扫描，书目从书架消失（missing），恢复文件后重新出现。
+- [x] `library.yaml` 手改标题后刷新页面生效。
 
 ## 后续计划
 
