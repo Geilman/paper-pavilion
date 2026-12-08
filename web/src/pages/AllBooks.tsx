@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useOutletContext } from "react-router-dom"
-import { ApiError, coverUrl, fetchBooks, type Book } from "../api/client"
+import { ApiError, fetchBooks, type Book } from "../api/client"
 import BookCard, { RatingStars } from "../components/BookCard"
+import BookMetadataDialog from "../components/BookMetadataDialog"
 import { authorPath } from "../lib/authors"
 import type { BooksOutletContext } from "../lib/layout"
 import {
@@ -67,6 +68,7 @@ export default function AllBooks() {
   )
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
+  const [editingBook, setEditingBook] = useState<Book | null>(null)
 
   const searchedBooks = useMemo(
     () => books.filter((book) => matchesBookQuery(book, query)),
@@ -247,13 +249,26 @@ export default function AllBooks() {
           }
         />
       ) : view === "list" ? (
-        <BookTable books={filteredBooks} sort={sort} onSort={changeSort} />
+        <BookTable
+          books={filteredBooks}
+          sort={sort}
+          onSort={changeSort}
+          onEdit={setEditingBook}
+        />
       ) : (
         <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {filteredBooks.map((book) => (
             <BookCard key={book.id} book={book} />
           ))}
         </div>
+      )}
+
+      {editingBook && (
+        <BookMetadataDialog
+          key={editingBook.id}
+          book={editingBook}
+          onClose={() => setEditingBook(null)}
+        />
       )}
     </div>
   )
@@ -530,10 +545,12 @@ function BookTable({
   books,
   sort,
   onSort,
+  onEdit,
 }: {
   books: Book[]
   sort: BookSort
   onSort: (key: SortKey) => void
+  onEdit: (book: Book) => void
 }) {
   return (
     <div className="overflow-x-auto rounded-[14px] border border-ink/10 bg-paper-deep/70">
@@ -567,11 +584,14 @@ function BookTable({
               onSort={onSort}
               className="hidden sm:table-cell"
             />
+            <th scope="col" className="w-10 px-2 py-2.5">
+              <span className="sr-only">操作</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {books.map((book) => (
-            <BookRow key={book.id} book={book} />
+            <BookRow key={book.id} book={book} onEdit={onEdit} />
           ))}
         </tbody>
       </table>
@@ -616,28 +636,17 @@ function SortHeader({
   )
 }
 
-function BookRow({ book }: { book: Book }) {
+function BookRow({ book, onEdit }: { book: Book; onEdit: (book: Book) => void }) {
   const label = book.title || book.filename || "未命名"
   return (
-    <tr className="border-t border-ink/10 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04]">
+    <tr className="group border-t border-ink/10 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04]">
       <th scope="row" className="max-w-0 px-3 py-2.5 text-left font-normal">
         <Link
           to={`/books/${book.id}`}
           title={`${label} · ${book.filename}`}
-          className="flex items-center gap-2.5"
+          className="block truncate font-medium text-ink"
         >
-          <span className="relative block h-12 w-[34px] shrink-0 overflow-hidden rounded bg-paper ring-1 ring-ink/10">
-            <img
-              src={coverUrl(book.id, 160, book.mtime)}
-              alt=""
-              loading="lazy"
-              className="h-full w-full object-cover"
-              onError={(event) => {
-                event.currentTarget.style.display = "none"
-              }}
-            />
-          </span>
-          <span className="min-w-0 truncate font-medium text-ink">{label}</span>
+          {label}
         </Link>
       </th>
       <td className="px-3 py-2.5 text-ink-soft">
@@ -664,6 +673,29 @@ function BookRow({ book }: { book: Book }) {
       </td>
       <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-soft sm:table-cell">
         {formatBytes(book.size)}
+      </td>
+      <td className="px-2 py-2.5 text-right">
+        <button
+          type="button"
+          onClick={() => onEdit(book)}
+          aria-label={`编辑 ${label} 的元数据`}
+          title="编辑元数据"
+          className="rounded-md p-1.5 text-ink-soft opacity-100 transition hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-seal/50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus-visible:opacity-100"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </button>
       </td>
     </tr>
   )
