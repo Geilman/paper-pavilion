@@ -12,7 +12,6 @@ import {
   DEFAULT_BOOK_SORT,
   hasActiveFilters,
   nextSort,
-  topAuthorOptionsFromOptions,
   type BookFilters,
   type BookOption,
   type BookSort,
@@ -123,7 +122,6 @@ export default function AllBooks() {
       })),
     [booksQuery.data?.authors],
   )
-  const topAuthors = useMemo(() => topAuthorOptionsFromOptions(authors, 4), [authors])
   const tags = useMemo<BookOption[]>(
     () =>
       (booksQuery.data?.tags ?? []).map((tag) => ({
@@ -176,30 +174,6 @@ export default function AllBooks() {
             total={total}
             onSelect={(author) => setFilters((current) => ({ ...current, author }))}
           />
-          {topAuthors.map((author) => {
-            const active = filters.author === author.value
-            return (
-              <button
-                key={author.value}
-                type="button"
-                onClick={() =>
-                  setFilters((current) => ({
-                    ...current,
-                    author: active ? ALL_FILTER : author.value,
-                  }))
-                }
-                aria-pressed={active}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] transition ${
-                  active
-                    ? "bg-seal/15 text-seal ring-1 ring-seal/30 dark:bg-seal/20"
-                    : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                }`}
-              >
-                <span className="max-w-[6.5rem] truncate">{author.label}</span>
-                <span className="text-[10px] tabular-nums opacity-60">{author.count}</span>
-              </button>
-            )
-          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
