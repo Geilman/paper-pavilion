@@ -234,7 +234,7 @@ function ContinueShelf({ items }: { items: ContinueItem[] }) {
             >
               <span className="relative h-24 w-16 shrink-0 overflow-hidden rounded-md bg-paper-deep">
                 <img
-                  src={coverUrl(book.id, 160)}
+                  src={coverUrl(book.id, 160, book.mtime)}
                   alt=""
                   loading="lazy"
                   className="h-full w-full object-cover"

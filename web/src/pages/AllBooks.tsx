@@ -212,7 +212,7 @@ function ListCover({ book }: { book: Book }) {
         {initialOf(label)}
       </span>
       <img
-        src={coverUrl(book.id, 160)}
+        src={coverUrl(book.id, 160, book.mtime)}
         alt=""
         loading="lazy"
         className="absolute inset-0 h-full w-full object-cover"

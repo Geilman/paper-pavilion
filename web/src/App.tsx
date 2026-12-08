@@ -6,6 +6,7 @@ import AuthorPage from "./pages/AuthorPage"
 import BookDetail from "./pages/BookDetail"
 import Bookshelf from "./pages/Bookshelf"
 import Reader from "./pages/Reader"
+import Settings from "./pages/Settings"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,6 +44,7 @@ export default function App() {
             <Route path="books" element={<AllBooks />} />
             <Route path="books/:id" element={<BookDetail />} />
             <Route path="authors/:name" element={<AuthorPage />} />
+            <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
