@@ -30,7 +30,7 @@ export default function BookCard({ book }: { book: Book }) {
           {initialOf(label)}
         </span>
         <img
-          src={coverUrl(book.id)}
+          src={coverUrl(book.id, 480, book.mtime)}
           alt=""
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"

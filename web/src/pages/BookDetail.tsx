@@ -1,20 +1,27 @@
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import {
   ApiError,
   coverUrl,
+  deletePage,
   downloadUrl,
   fetchBook,
   fetchBookmarks,
   fetchPages,
   fetchProgress,
   pageImageUrl,
+  renameBook,
+  renamePage,
+  trashBook,
   updateBookMetadata,
   type Book,
   type BookMetadataPatch,
+  type Page,
+  type PagesWriteResult,
   type ReadingDirection,
 } from "../api/client"
+import { ConfirmDialog, TextFieldDialog } from "../components/Dialog"
 import {
   THUMB_COL_OPTIONS,
   readThumbCols,
@@ -22,6 +29,11 @@ import {
   type ThumbCols,
 } from "../lib/prefs"
 import { formatBytes, formatDate, gradientFor, initialOf } from "../lib/utils"
+import {
+  pageBaseName,
+  validateBookFilename,
+  validatePageName,
+} from "../lib/validation"
 
 const THUMBS_PER_PAGE = 48
 
@@ -73,6 +85,20 @@ export default function BookDetail() {
     enabled: validId,
   })
 
+  const invalidateBookLists = () => {
+    void queryClient.invalidateQueries({ queryKey: ["books"] })
+    void queryClient.invalidateQueries({ queryKey: ["authors"] })
+    void queryClient.invalidateQueries({ queryKey: ["continue"] })
+  }
+
+  const applyPagesResult = (result: PagesWriteResult) => {
+    queryClient.setQueryData(["book", bookId], result.book)
+    queryClient.setQueryData(["pages", bookId], result.pages)
+    invalidateBookLists()
+    void queryClient.invalidateQueries({ queryKey: ["bookmarks", bookId] })
+    void queryClient.invalidateQueries({ queryKey: ["progress", bookId] })
+  }
+
   const metadataMutation = useMutation({
     mutationFn: (patch: BookMetadataPatch) => updateBookMetadata(bookId, patch),
     onSuccess: (updated) => {
@@ -80,6 +106,25 @@ export default function BookDetail() {
       void queryClient.invalidateQueries({ queryKey: ["books"] })
       void queryClient.invalidateQueries({ queryKey: ["authors"] })
     },
+  })
+  const pageRenameMutation = useMutation({
+    mutationFn: ({ index, name }: { index: number; name: string }) =>
+      renamePage(bookId, index, name),
+    onSuccess: applyPagesResult,
+  })
+  const pageDeleteMutation = useMutation({
+    mutationFn: (index: number) => deletePage(bookId, index),
+    onSuccess: applyPagesResult,
+  })
+  const bookRenameMutation = useMutation({
+    mutationFn: (filename: string) => renameBook(bookId, filename),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["book", bookId], updated)
+      invalidateBookLists()
+    },
+  })
+  const trashMutation = useMutation({
+    mutationFn: () => trashBook(bookId),
   })
 
   const [thumbPage, setThumbPage] = useState(0)
@@ -95,6 +140,16 @@ export default function BookDetail() {
   })
   const [formError, setFormError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [pageRenameTarget, setPageRenameTarget] = useState<Page | null>(null)
+  const [pageNameInput, setPageNameInput] = useState("")
+  const [pageRenameError, setPageRenameError] = useState<string | null>(null)
+  const [pageDeleteTarget, setPageDeleteTarget] = useState<Page | null>(null)
+  const [pageDeleteError, setPageDeleteError] = useState<string | null>(null)
+  const [bookRenameOpen, setBookRenameOpen] = useState(false)
+  const [filenameInput, setFilenameInput] = useState("")
+  const [bookRenameError, setBookRenameError] = useState<string | null>(null)
+  const [trashOpen, setTrashOpen] = useState(false)
+  const [trashError, setTrashError] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
 
   const book = bookQuery.data
@@ -155,6 +210,87 @@ export default function BookDetail() {
     }
   }
 
+  const openPageRename = (page: Page) => {
+    setPageRenameTarget(page)
+    setPageNameInput(pageBaseName(page.name))
+    setPageRenameError(null)
+  }
+
+  const submitPageRename = async () => {
+    if (!pageRenameTarget) return
+    const name = pageNameInput.trim()
+    const invalid = validatePageName(name)
+    if (invalid) {
+      setPageRenameError(invalid)
+      return
+    }
+    setPageRenameError(null)
+    try {
+      await pageRenameMutation.mutateAsync({ index: pageRenameTarget.index, name })
+      setPageRenameTarget(null)
+    } catch (error) {
+      setPageRenameError(messageOf(error))
+    }
+  }
+
+  const confirmPageDelete = async () => {
+    if (!pageDeleteTarget) return
+    setPageDeleteError(null)
+    try {
+      await pageDeleteMutation.mutateAsync(pageDeleteTarget.index)
+      setPageDeleteTarget(null)
+    } catch (error) {
+      setPageDeleteError(messageOf(error))
+    }
+  }
+
+  const openBookRename = () => {
+    if (!book) return
+    setFilenameInput(book.filename)
+    setBookRenameError(null)
+    setBookRenameOpen(true)
+  }
+
+  const submitBookRename = async () => {
+    if (!book) return
+    const filename = filenameInput.trim()
+    if (filename === book.filename) {
+      setBookRenameOpen(false)
+      return
+    }
+    const invalid = validateBookFilename(filename)
+    if (invalid) {
+      setBookRenameError(invalid)
+      return
+    }
+    setBookRenameError(null)
+    try {
+      await bookRenameMutation.mutateAsync(filename)
+      setBookRenameOpen(false)
+    } catch (error) {
+      setBookRenameError(messageOf(error))
+    }
+  }
+
+  const confirmTrash = async () => {
+    setTrashError(null)
+    try {
+      await trashMutation.mutateAsync()
+      invalidateBookLists()
+      void queryClient.invalidateQueries({ queryKey: ["trash"] })
+      setTrashOpen(false)
+      navigate("/books")
+    } catch (error) {
+      setTrashError(messageOf(error))
+    }
+  }
+
+  const writePending =
+    pageRenameMutation.isPending ||
+    pageDeleteMutation.isPending ||
+    bookRenameMutation.isPending ||
+    trashMutation.isPending
+
   if (!validId) return <DetailError message="漫画编号无效" />
   if (bookQuery.isLoading || pagesQuery.isLoading) return <DetailLoading />
   if (bookQuery.isError) {
@@ -203,7 +339,7 @@ export default function BookDetail() {
               {initialOf(title)}
             </span>
             <img
-              src={coverUrl(bookId, 480)}
+              src={coverUrl(bookId, 480, book.mtime)}
               alt={`${title} 封面`}
               className="absolute inset-0 h-full w-full object-contain"
               onError={(event) => {
@@ -266,13 +402,35 @@ export default function BookDetail() {
                 暂无标签
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => beginEdit(book)}
-              className="ml-auto rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink"
-            >
-              编辑信息
-            </button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => beginEdit(book)}
+                disabled={writePending}
+                className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+              >
+                编辑信息
+              </button>
+              <button
+                type="button"
+                onClick={openBookRename}
+                disabled={writePending}
+                className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+              >
+                重命名漫画
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrashError(null)
+                  setTrashOpen(true)
+                }}
+                disabled={writePending}
+                className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
+              >
+                移入回收站
+              </button>
+            </div>
           </div>
           {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
           <p className="mt-1.5 text-[11px] text-ink-soft/65">点击星星评分，再点一次可取消。</p>
@@ -447,43 +605,23 @@ export default function BookDetail() {
         ) : (
           <>
             <div className={`mt-4 grid gap-2 sm:gap-3 ${THUMB_GRID[thumbCols]}`}>
-              {visiblePages.map((item) => {
-                const active = item.index === currentPage
-                const hasBookmark = bookmarked.has(item.index)
-                return (
-                  <button
-                    key={item.index}
-                    type="button"
-                    onClick={() => navigate(`/books/${bookId}/read?page=${item.index + 1}`)}
-                    className={`group relative overflow-hidden rounded-lg bg-paper-deep/70 ring-1 transition ${
-                      active
-                        ? "ring-2 ring-amber-500"
-                        : "ring-ink/10 hover:-translate-y-0.5 hover:ring-ink/30"
-                    }`}
-                    aria-label={`从第 ${item.index + 1} 页开始阅读`}
-                  >
-                    <span className="block aspect-square">
-                      <img
-                        src={pageImageUrl(bookId, item.index, 240)}
-                        alt={`第 ${item.index + 1} 页缩略图`}
-                        loading="lazy"
-                        className="h-full w-full object-contain"
-                      />
-                    </span>
-                    <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] tabular-nums text-white/90">
-                      {item.index + 1}
-                    </span>
-                    {hasBookmark && (
-                      <span
-                        className="absolute left-1 top-1 rounded bg-amber-400/90 px-1 py-0.5 text-[9px] text-black/80"
-                        title="已加书签"
-                      >
-                        书签
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
+              {visiblePages.map((item) => (
+                <PageThumb
+                  key={item.index}
+                  bookId={bookId}
+                  mtime={book.mtime}
+                  page={item}
+                  active={item.index === currentPage}
+                  bookmarked={bookmarked.has(item.index)}
+                  canDelete={pages.length > 1}
+                  disabled={writePending}
+                  onRename={openPageRename}
+                  onDelete={(page) => {
+                    setPageDeleteTarget(page)
+                    setPageDeleteError(null)
+                  }}
+                />
+              ))}
             </div>
 
             {chunkCount > 1 && (
@@ -513,6 +651,73 @@ export default function BookDetail() {
           </>
         )}
       </section>
+
+      {pageRenameTarget && (
+        <TextFieldDialog
+          title="重命名页"
+          label="页码文件名"
+          value={pageNameInput}
+          placeholder="例如 01.png"
+          hint="只能填写文件名，可省略扩展名；重名会被拒绝。"
+          pending={pageRenameMutation.isPending}
+          error={pageRenameError}
+          onChange={setPageNameInput}
+          onSubmit={() => void submitPageRename()}
+          onClose={() => setPageRenameTarget(null)}
+        />
+      )}
+
+      {pageDeleteTarget && (
+        <ConfirmDialog
+          title="删除页"
+          description={
+            <>
+              确定删除第 {pageDeleteTarget.index + 1} 页「{pageDeleteTarget.name}」？
+              删除会改写压缩包，无法撤销。
+            </>
+          }
+          confirmLabel="删除"
+          pendingLabel="删除中…"
+          destructive
+          pending={pageDeleteMutation.isPending}
+          error={pageDeleteError}
+          onConfirm={() => void confirmPageDelete()}
+          onClose={() => setPageDeleteTarget(null)}
+        />
+      )}
+
+      {bookRenameOpen && (
+        <TextFieldDialog
+          title="重命名漫画"
+          label="文件名"
+          value={filenameInput}
+          placeholder="新文件名.zip"
+          hint="只支持 .zip 或 .cbz；阅读进度与书签会保留。"
+          pending={bookRenameMutation.isPending}
+          error={bookRenameError}
+          onChange={setFilenameInput}
+          onSubmit={() => void submitBookRename()}
+          onClose={() => setBookRenameOpen(false)}
+        />
+      )}
+
+      {trashOpen && (
+        <ConfirmDialog
+          title="移入回收站"
+          description={
+            <>
+              将「{title}」移入回收站？文件会从书库目录移走，可稍后在设置页恢复。
+            </>
+          }
+          confirmLabel="移入回收站"
+          pendingLabel="正在移动…"
+          destructive
+          pending={trashMutation.isPending}
+          error={trashError}
+          onConfirm={() => void confirmTrash()}
+          onClose={() => setTrashOpen(false)}
+        />
+      )}
     </div>
   )
 }
@@ -544,6 +749,129 @@ function RatingInput({
         </button>
       ))}
     </span>
+  )
+}
+
+function PageThumb({
+  bookId,
+  mtime,
+  page,
+  active,
+  bookmarked,
+  canDelete,
+  disabled,
+  onRename,
+  onDelete,
+}: {
+  bookId: number
+  mtime: number
+  page: Page
+  active: boolean
+  bookmarked: boolean
+  canDelete: boolean
+  disabled: boolean
+  onRename: (page: Page) => void
+  onDelete: (page: Page) => void
+}) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setMenuOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false)
+    }
+    document.addEventListener("pointerdown", onPointer)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("pointerdown", onPointer)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [menuOpen])
+
+  return (
+    <div
+      ref={rootRef}
+      className={`group relative rounded-lg bg-paper-deep/70 ring-1 transition ${
+        active
+          ? "ring-2 ring-amber-500"
+          : "ring-ink/10 hover:-translate-y-0.5 hover:ring-ink/30"
+      }`}
+    >
+      <Link
+        to={`/books/${bookId}/read?page=${page.index + 1}`}
+        className="block overflow-hidden rounded-lg"
+        aria-label={`从第 ${page.index + 1} 页开始阅读`}
+      >
+        <span className="block aspect-square">
+          <img
+            src={pageImageUrl(bookId, page.index, 240, mtime)}
+            alt={`第 ${page.index + 1} 页缩略图`}
+            loading="lazy"
+            className="h-full w-full object-contain"
+          />
+        </span>
+        <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] tabular-nums text-white/90">
+          {page.index + 1}
+        </span>
+        {bookmarked && (
+          <span
+            className="absolute left-1 top-1 rounded bg-amber-400/90 px-1 py-0.5 text-[9px] text-black/80"
+            title="已加书签"
+          >
+            书签
+          </span>
+        )}
+      </Link>
+
+      <button
+        type="button"
+        onClick={() => setMenuOpen((open) => !open)}
+        disabled={disabled}
+        aria-label={`第 ${page.index + 1} 页操作`}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        className="absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-black/65 text-base leading-none text-white/90 transition hover:bg-black/80 disabled:cursor-wait disabled:opacity-50"
+      >
+        ⋯
+      </button>
+
+      {menuOpen && (
+        <div
+          role="menu"
+          aria-label={`第 ${page.index + 1} 页操作`}
+          className="absolute right-1 top-9 z-20 w-28 rounded-lg border border-ink/15 bg-paper p-1 shadow-xl"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false)
+              onRename(page)
+            }}
+            className="block w-full rounded px-2 py-1.5 text-left text-xs text-ink transition hover:bg-ink/5"
+          >
+            重命名页
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!canDelete}
+            title={canDelete ? undefined : "不能删除最后一页"}
+            onClick={() => {
+              setMenuOpen(false)
+              onDelete(page)
+            }}
+            className="block w-full rounded px-2 py-1.5 text-left text-xs text-seal transition hover:bg-seal/10 disabled:cursor-not-allowed disabled:text-ink-soft/40 disabled:hover:bg-transparent"
+          >
+            删除页
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 

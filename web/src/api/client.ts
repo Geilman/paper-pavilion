@@ -58,6 +58,17 @@ export type AuthorCount = {
   count: number
 }
 
+export type TrashItem = {
+  book: Book
+  trashedName: string
+  deletedAt: string
+}
+
+export type PagesWriteResult = {
+  book: Book
+  pages: Page[]
+}
+
 export type ScanState = "idle" | "running" | "done" | "error"
 
 export type ScanStatus = {
@@ -167,12 +178,21 @@ export async function fetchScanStatus(): Promise<ScanStatus> {
   return request<ScanStatus>("/scan/status")
 }
 
-export function coverUrl(bookId: number, width = 480): string {
-  return `${BASE}/books/${bookId}/cover?w=${width}`
+export function coverUrl(bookId: number, width = 480, version?: number): string {
+  const base = `${BASE}/books/${bookId}/cover?w=${width}`
+  return version !== undefined ? `${base}&v=${version}` : base
 }
 
-export function pageImageUrl(bookId: number, index: number, width?: number): string {
-  const suffix = width ? `?w=${width}` : ""
+export function pageImageUrl(
+  bookId: number,
+  index: number,
+  width?: number,
+  version?: number,
+): string {
+  const query: string[] = []
+  if (width) query.push(`w=${width}`)
+  if (version !== undefined) query.push(`v=${version}`)
+  const suffix = query.length > 0 ? `?${query.join("&")}` : ""
   return `${BASE}/books/${bookId}/pages/${index}/image${suffix}`
 }
 
@@ -248,4 +268,45 @@ export async function setDirection(bookId: number, direction: ReadingDirection):
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ direction }),
   })
+}
+
+export async function renamePage(
+  bookId: number,
+  index: number,
+  name: string,
+): Promise<PagesWriteResult> {
+  return request<PagesWriteResult>(`/books/${bookId}/pages/${index}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  })
+}
+
+export async function deletePage(bookId: number, index: number): Promise<PagesWriteResult> {
+  return request<PagesWriteResult>(`/books/${bookId}/pages/${index}`, { method: "DELETE" })
+}
+
+export async function renameBook(bookId: number, filename: string): Promise<Book> {
+  return request<Book>(`/books/${bookId}/rename`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename }),
+  })
+}
+
+export async function trashBook(bookId: number): Promise<void> {
+  await request<void>(`/books/${bookId}`, { method: "DELETE" })
+}
+
+export async function fetchTrash(): Promise<TrashItem[]> {
+  const data = await request<{ items: TrashItem[] }>("/trash")
+  return data.items ?? []
+}
+
+export async function restoreTrash(bookId: number): Promise<Book> {
+  return request<Book>(`/trash/${bookId}/restore`, { method: "POST" })
+}
+
+export async function deleteTrash(bookId: number): Promise<void> {
+  await request<void>(`/trash/${bookId}`, { method: "DELETE" })
 }

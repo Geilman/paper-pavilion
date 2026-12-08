@@ -154,6 +154,7 @@ export default function Reader() {
 
   const pages = pagesQuery.data ?? []
   const total = pages.length
+  const bookMtime = bookQuery.data?.mtime
   const coverSingle = bookQuery.data?.doublePageCoverSingle ?? true
   const double = layout === "double"
   const scrollMode = layout === "scroll"
@@ -331,9 +332,9 @@ export default function Reader() {
       const target = page + offset
       if (target < 0 || target >= total) continue
       const image = new Image()
-      image.src = pageImageUrl(bookId, target, 1600)
+      image.src = pageImageUrl(bookId, target, 1600, bookMtime)
     }
-  }, [bookId, page, total])
+  }, [bookId, page, total, bookMtime])
 
   useEffect(() => {
     if (panel) return
@@ -716,7 +717,7 @@ export default function Reader() {
                 }`}
               >
                 <img
-                  src={pageImageUrl(bookId, item.index, 1600)}
+                  src={pageImageUrl(bookId, item.index, 1600, bookMtime)}
                   alt={`第 ${item.index + 1} 页`}
                   loading="lazy"
                   draggable={false}
@@ -738,7 +739,12 @@ export default function Reader() {
               {displayPages.map((index) => (
                 <img
                   key={index}
-                  src={pageImageUrl(bookId, index, fit === "original" ? undefined : 1600)}
+                  src={pageImageUrl(
+                    bookId,
+                    index,
+                    fit === "original" ? undefined : 1600,
+                    bookMtime,
+                  )}
                   alt={`第 ${index + 1} 页`}
                   draggable={false}
                   className={`select-none bg-white object-contain shadow-2xl ${imageClass(fit, displayPages.length > 1)}`}

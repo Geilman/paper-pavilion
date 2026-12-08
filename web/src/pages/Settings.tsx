@@ -1,0 +1,380 @@
+import { useEffect, useRef, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  ApiError,
+  deleteTrash,
+  fetchScanStatus,
+  fetchTrash,
+  restoreTrash,
+  triggerScan,
+  type ScanState,
+  type TrashItem,
+} from "../api/client"
+import { ConfirmDialog } from "../components/Dialog"
+import { formatBytes, formatDateTime, gradientFor, initialOf } from "../lib/utils"
+
+const STATE_LABEL: Record<ScanState, string> = {
+  idle: "空闲",
+  running: "扫描中",
+  done: "已完成",
+  error: "扫描出错",
+}
+
+const STATE_BADGE: Record<ScanState, string> = {
+  idle: "bg-ink/5 text-ink-soft ring-ink/10",
+  running: "bg-seal/10 text-seal ring-seal/20",
+  done: "bg-emerald-500/10 text-emerald-700 ring-emerald-600/20 dark:text-emerald-400",
+  error: "bg-seal/10 text-seal ring-seal/20",
+}
+
+function messageOf(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback
+}
+
+type TrashAction = { kind: "restore" | "delete"; item: TrashItem }
+
+export default function Settings() {
+  const queryClient = useQueryClient()
+  const scanQuery = useQuery({
+    queryKey: ["scan-status"],
+    queryFn: fetchScanStatus,
+    refetchOnMount: "always",
+    refetchInterval: (query) => (query.state.data?.state === "running" ? 1000 : false),
+  })
+  const trashQuery = useQuery({
+    queryKey: ["trash"],
+    queryFn: fetchTrash,
+    refetchOnMount: "always",
+  })
+
+  const scanMutation = useMutation({ mutationFn: triggerScan })
+  const restoreMutation = useMutation({ mutationFn: (bookId: number) => restoreTrash(bookId) })
+  const deleteMutation = useMutation({ mutationFn: (bookId: number) => deleteTrash(bookId) })
+
+  const [scanActionError, setScanActionError] = useState<string | null>(null)
+  const [action, setAction] = useState<TrashAction | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const previousState = useRef<ScanState | null>(null)
+
+  const status = scanQuery.data
+  const running = status?.state === "running"
+
+  // Refresh book lists whenever a scan stops running, including scans that
+  // were already in progress when this page opened.
+  useEffect(() => {
+    const state = scanQuery.data?.state
+    if (!state) return
+    if (previousState.current === "running" && state !== "running") {
+      void queryClient.invalidateQueries({ queryKey: ["books"] })
+      void queryClient.invalidateQueries({ queryKey: ["authors"] })
+      void queryClient.invalidateQueries({ queryKey: ["continue"] })
+    }
+    previousState.current = state
+  }, [scanQuery.data?.state, queryClient])
+
+  const startScan = async () => {
+    setScanActionError(null)
+    try {
+      await scanMutation.mutateAsync()
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "scan_in_progress")) {
+        setScanActionError(messageOf(error, "扫描请求失败"))
+        return
+      }
+    }
+    void queryClient.invalidateQueries({ queryKey: ["scan-status"] })
+  }
+
+  const openTrashAction = (kind: TrashAction["kind"], item: TrashItem) => {
+    setActionError(null)
+    setAction({ kind, item })
+  }
+
+  const confirmTrashAction = async () => {
+    if (!action) return
+    setActionError(null)
+    const bookId = action.item.book.id
+    try {
+      if (action.kind === "restore") {
+        await restoreMutation.mutateAsync(bookId)
+        void queryClient.invalidateQueries({ queryKey: ["books"] })
+        void queryClient.invalidateQueries({ queryKey: ["authors"] })
+        void queryClient.invalidateQueries({ queryKey: ["continue"] })
+        void queryClient.invalidateQueries({ queryKey: ["book", bookId] })
+        void queryClient.invalidateQueries({ queryKey: ["pages", bookId] })
+      } else {
+        await deleteMutation.mutateAsync(bookId)
+      }
+      void queryClient.invalidateQueries({ queryKey: ["trash"] })
+      setAction(null)
+    } catch (error) {
+      setActionError(
+        messageOf(error, action.kind === "restore" ? "恢复失败，请稍后再试" : "删除失败，请稍后再试"),
+      )
+    }
+  }
+
+  const actionPending = restoreMutation.isPending || deleteMutation.isPending
+  const progress =
+    status && status.total > 0 ? Math.round((status.done / status.total) * 100) : 0
+  const trash = trashQuery.data ?? []
+
+  return (
+    <div className="space-y-8">
+      <header>
+        <h1 className="font-serif text-2xl font-semibold tracking-wide">设置</h1>
+        <p className="mt-1 text-sm text-ink-soft">扫描书库、管理回收站里的漫画。</p>
+      </header>
+
+      <section
+        aria-labelledby="scan-heading"
+        className="rounded-2xl border border-ink/10 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="scan-heading" className="font-serif text-lg font-semibold">
+              书库扫描
+            </h2>
+            <p className="mt-1 text-xs text-ink-soft">
+              扫描漫画目录，新增、更新或标记缺失的压缩包。
+            </p>
+          </div>
+          {status && (
+            <span
+              className={`rounded-full px-2.5 py-1 text-xs ring-1 ${STATE_BADGE[status.state]}`}
+              aria-live="polite"
+            >
+              {STATE_LABEL[status.state]}
+            </span>
+          )}
+        </div>
+
+        {scanQuery.isError ? (
+          <div className="mt-4 rounded-xl border border-dashed border-ink/20 px-4 py-6 text-center">
+            <p className="text-sm text-ink-soft">
+              {messageOf(scanQuery.error, "扫描状态读取失败")}
+            </p>
+            <button
+              type="button"
+              onClick={() => void scanQuery.refetch()}
+              className="mt-3 rounded-full border border-ink/20 px-4 py-1.5 text-sm transition hover:bg-ink/5"
+            >
+              重试
+            </button>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            {status ? (
+              <>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                  <span className="text-ink-soft">
+                    {status.state === "running"
+                      ? `正在处理 ${status.done} / ${status.total || "…"} 个文件`
+                      : status.state === "done"
+                        ? `扫描完成，共处理 ${status.total} 个文件`
+                        : status.state === "error"
+                          ? "扫描中断"
+                          : "当前没有扫描任务"}
+                  </span>
+                  {(status.startedAt !== undefined || status.finishedAt !== undefined) && (
+                    <span className="text-xs tabular-nums text-ink-soft/80">
+                      {status.state === "running"
+                        ? `开始于 ${formatDateTime(status.startedAt)}`
+                        : `结束于 ${formatDateTime(status.finishedAt)}`}
+                    </span>
+                  )}
+                </div>
+                {(running || status.total > 0) && (
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-ink/10"
+                    role="progressbar"
+                    aria-label="扫描进度"
+                    aria-valuemin={0}
+                    aria-valuemax={status.total}
+                    aria-valuenow={status.done}
+                  >
+                    <div
+                      className="h-full rounded-full bg-seal/75 transition-[width] duration-300"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                )}
+                {status.error && <p className="text-xs text-seal">{status.error}</p>}
+              </>
+            ) : (
+              <div className="h-12 animate-pulse rounded-lg bg-paper-deep/60" />
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void startScan()}
+                disabled={running || scanMutation.isPending}
+                className="rounded-full bg-ink px-5 py-2 text-sm text-paper transition hover:opacity-85 disabled:cursor-wait disabled:opacity-50"
+              >
+                {scanMutation.isPending
+                  ? "提交中…"
+                  : running
+                    ? "扫描中…"
+                    : status?.state === "done"
+                      ? "重新扫描"
+                      : "开始扫描"}
+              </button>
+              {scanActionError && <p className="text-xs text-seal">{scanActionError}</p>}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="trash-heading"
+        className="rounded-2xl border border-ink/10 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="trash-heading" className="font-serif text-lg font-semibold">
+              回收站
+            </h2>
+            <p className="mt-1 text-xs text-ink-soft">
+              移入回收站的漫画可以恢复，也可以永久删除。
+            </p>
+          </div>
+          <span className="text-xs tabular-nums text-ink-soft">{trash.length} 项</span>
+        </div>
+
+        {trashQuery.isError ? (
+          <div className="mt-4 rounded-xl border border-dashed border-ink/20 px-4 py-8 text-center">
+            <p className="text-sm text-ink-soft">{messageOf(trashQuery.error, "回收站读取失败")}</p>
+            <button
+              type="button"
+              onClick={() => void trashQuery.refetch()}
+              className="mt-3 rounded-full border border-ink/20 px-4 py-1.5 text-sm transition hover:bg-ink/5"
+            >
+              重试
+            </button>
+          </div>
+        ) : trashQuery.isLoading ? (
+          <div className="mt-4 space-y-2">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div key={index} className="h-20 animate-pulse rounded-xl bg-paper-deep/60" />
+            ))}
+          </div>
+        ) : trash.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-ink/20 px-4 py-10 text-center text-sm text-ink-soft">
+            回收站是空的。在漫画详情页点击「移入回收站」后会出现在这里。
+          </p>
+        ) : (
+          <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-xl border border-ink/10 dark:divide-white/10">
+            {trash.map((item) => (
+              <TrashRow
+                key={item.book.id}
+                item={item}
+                disabled={actionPending}
+                onRestore={() => openTrashAction("restore", item)}
+                onDelete={() => openTrashAction("delete", item)}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {action && (
+        <ConfirmDialog
+          title={action.kind === "restore" ? "恢复漫画" : "永久删除漫画"}
+          description={
+            action.kind === "restore" ? (
+              <>
+                将「{action.item.book.title || action.item.book.filename}」恢复到书库？
+                文件会以原名「{action.item.book.filename}」放回漫画目录。
+              </>
+            ) : (
+              <>
+                永久删除「{action.item.book.title || action.item.book.filename}」？
+                压缩包与阅读记录都会被移除，无法恢复。
+              </>
+            )
+          }
+          confirmLabel={action.kind === "restore" ? "恢复" : "永久删除"}
+          pendingLabel={action.kind === "restore" ? "恢复中…" : "删除中…"}
+          destructive={action.kind === "delete"}
+          pending={actionPending}
+          error={actionError}
+          onConfirm={() => void confirmTrashAction()}
+          onClose={() => setAction(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+function TrashRow({
+  item,
+  disabled,
+  onRestore,
+  onDelete,
+}: {
+  item: TrashItem
+  disabled: boolean
+  onRestore: () => void
+  onDelete: () => void
+}) {
+  const { book } = item
+  const label = book.title || book.filename
+
+  return (
+    <li className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <TrashCover label={label} />
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-medium" title={label}>
+            {label}
+          </h3>
+          <p className="mt-0.5 truncate text-xs text-ink-soft">{book.author || "未知作者"}</p>
+          <p className="mt-1 break-all font-mono text-[11px] text-ink-soft/80">{book.filename}</p>
+          <p className="mt-1 text-[11px] tabular-nums text-ink-soft/70 sm:hidden">
+            {formatBytes(book.size)} · {formatDateTime(item.deletedAt)} 删除
+          </p>
+        </div>
+      </div>
+
+      <div className="hidden shrink-0 text-right text-xs tabular-nums text-ink-soft sm:block">
+        <p>{formatBytes(book.size)}</p>
+        <p className="mt-1 text-ink-soft/70">{formatDateTime(item.deletedAt)} 删除</p>
+      </div>
+
+      <div className="flex shrink-0 gap-2">
+        <button
+          type="button"
+          onClick={onRestore}
+          disabled={disabled}
+          className="flex-1 rounded-full border border-ink/20 px-3 py-1.5 text-xs transition hover:bg-ink/5 disabled:opacity-50 sm:flex-none"
+        >
+          恢复
+        </button>
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={disabled}
+          className="flex-1 rounded-full border border-seal/30 px-3 py-1.5 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50 sm:flex-none"
+        >
+          永久删除
+        </button>
+      </div>
+    </li>
+  )
+}
+
+// The archive file has moved out of the library, so its cover endpoint would
+// 404. Use the same generated cover style as a missing cover instead.
+function TrashCover({ label }: { label: string }) {
+  const { from, to } = gradientFor(label)
+  return (
+    <span
+      className="relative flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md ring-1 ring-ink/10"
+      style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+      aria-hidden="true"
+    >
+      <span className="font-serif text-lg text-white/85">{initialOf(label)}</span>
+    </span>
+  )
+}

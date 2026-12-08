@@ -32,12 +32,9 @@ export default function Layout() {
             <NavLink to="/books" className={desktopClass}>
               全部漫画
             </NavLink>
-            <span
-              className="cursor-not-allowed rounded-full px-3 py-1.5 text-sm text-ink-soft/50"
-              title="设置功能即将开放"
-            >
+            <NavLink to="/settings" className={desktopClass}>
               设置
-            </span>
+            </NavLink>
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
@@ -72,10 +69,10 @@ export default function Layout() {
             <span aria-hidden>🗂</span>
             <span>全部漫画</span>
           </NavLink>
-          <span className="flex flex-1 cursor-not-allowed flex-col items-center gap-0.5 py-2 text-xs text-ink-soft/50">
+          <NavLink to="/settings" className={mobileClass}>
             <span aria-hidden>⚙️</span>
             <span>设置</span>
-          </span>
+          </NavLink>
         </div>
       </nav>
     </div>

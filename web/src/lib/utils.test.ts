@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatBytes, formatDate, gradientFor, hashSeed, initialOf } from "./utils"
+import { formatBytes, formatDate, formatDateTime, gradientFor, hashSeed, initialOf } from "./utils"
 
 describe("initialOf", () => {
   it("取首个字符", () => {
@@ -52,5 +52,17 @@ describe("formatDate", () => {
   it("缺值回退横线", () => {
     expect(formatDate(undefined)).toBe("—")
     expect(formatDate("")).toBe("—")
+  })
+})
+
+describe("formatDateTime", () => {
+  it("包含日期与时间", () => {
+    expect(formatDateTime(0)).toContain("1970")
+    expect(formatDateTime("2026-12-08T15:04:00+08:00")).toMatch(/2026.*12.*08/)
+  })
+
+  it("缺值与非法值回退横线", () => {
+    expect(formatDateTime(undefined)).toBe("—")
+    expect(formatDateTime("不是日期")).toBe("—")
   })
 })
