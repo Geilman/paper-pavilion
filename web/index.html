@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      ;(() => {
+        const key = "paper-pavilion:theme"
+        let theme = null
+        try {
+          theme = window.localStorage.getItem(key)
+        } catch {
+          // Storage can be unavailable in private mode.
+        }
+        if (theme !== "light" && theme !== "dark") {
+          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+        }
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = theme
+      })()
+    </script>
     <title>纸间阁</title>
   </head>
   <body>

@@ -36,6 +36,7 @@ func New(d Deps) http.Handler {
 	r.Route("/api", func(api chi.Router) {
 		api.Get("/books", d.listBooks)
 		api.Get("/books/{id}", d.getBook)
+		api.Patch("/books/{id}/metadata", d.updateBookMetadata)
 		api.Get("/books/{id}/pages", d.listPages)
 		api.Get("/books/{id}/pages/{index}/image", d.pageImage)
 		api.Get("/books/{id}/cover", d.coverImage)

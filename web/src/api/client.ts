@@ -4,11 +4,15 @@ export type Book = {
   id: number
   filename: string
   title: string
+  titleOverride: string
   author: string
+  authorOverride: string
   tags: string[]
   rating: number
+  note: string
   pageCount: number
   direction: ReadingDirection
+  directionOverride: ReadingDirection | ""
   doublePageCoverSingle: boolean
   size: number
   mtime: number
@@ -131,6 +135,23 @@ export async function fetchBooks(): Promise<Book[]> {
 
 export async function fetchBook(id: number): Promise<Book> {
   return request<Book>(`/books/${id}`)
+}
+
+export type BookMetadataPatch = {
+  title?: string
+  author?: string
+  tags?: string[]
+  rating?: number
+  direction?: ReadingDirection | ""
+  note?: string
+}
+
+export async function updateBookMetadata(id: number, patch: BookMetadataPatch): Promise<Book> {
+  return request<Book>(`/books/${id}/metadata`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  })
 }
 
 export async function fetchAuthors(): Promise<AuthorCount[]> {

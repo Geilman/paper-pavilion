@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import {
   ApiError,
@@ -10,15 +10,32 @@ import {
   fetchPages,
   fetchProgress,
   pageImageUrl,
+  updateBookMetadata,
+  type Book,
+  type BookMetadataPatch,
+  type ReadingDirection,
 } from "../api/client"
-import { RatingStars } from "../components/BookCard"
 import { formatBytes, formatDate, gradientFor, initialOf } from "../lib/utils"
 
 const THUMBS_PER_PAGE = 48
 
+type EditForm = {
+  title: string
+  author: string
+  tags: string
+  rating: number
+  direction: ReadingDirection | ""
+  note: string
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof ApiError ? error.message : "保存失败，请稍后重试"
+}
+
 export default function BookDetail() {
   const params = useParams()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const bookId = Number(params.id)
   const validId = Number.isInteger(bookId) && bookId > 0
 
@@ -43,7 +60,27 @@ export default function BookDetail() {
     enabled: validId,
   })
 
+  const metadataMutation = useMutation({
+    mutationFn: (patch: BookMetadataPatch) => updateBookMetadata(bookId, patch),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["book", bookId], updated)
+      void queryClient.invalidateQueries({ queryKey: ["books"] })
+      void queryClient.invalidateQueries({ queryKey: ["authors"] })
+    },
+  })
+
   const [thumbPage, setThumbPage] = useState(0)
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<EditForm>({
+    title: "",
+    author: "",
+    tags: "",
+    rating: 0,
+    direction: "",
+    note: "",
+  })
+  const [formError, setFormError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
 
   const book = bookQuery.data
@@ -60,6 +97,49 @@ export default function BookDetail() {
     safeThumbPage * THUMBS_PER_PAGE,
     (safeThumbPage + 1) * THUMBS_PER_PAGE,
   )
+
+  const beginEdit = (source: Book) => {
+    setForm({
+      title: source.titleOverride,
+      author: source.authorOverride,
+      tags: source.tags.join(", "),
+      rating: source.rating,
+      direction: source.directionOverride,
+      note: source.note,
+    })
+    setFormError(null)
+    setEditing(true)
+  }
+
+  const saveMetadata = async () => {
+    const tags = form.tags
+      .split(/[,，]/)
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+    try {
+      await metadataMutation.mutateAsync({
+        title: form.title.trim(),
+        author: form.author.trim(),
+        tags,
+        rating: form.rating,
+        direction: form.direction,
+        note: form.note.trim(),
+      })
+      setEditing(false)
+    } catch (error) {
+      setFormError(messageOf(error))
+    }
+  }
+
+  const rate = async (value: number) => {
+    if (!book) return
+    setActionError(null)
+    try {
+      await metadataMutation.mutateAsync({ rating: book.rating === value ? 0 : value })
+    } catch (error) {
+      setActionError(messageOf(error))
+    }
+  }
 
   if (!validId) return <DetailError message="漫画编号无效" />
   if (bookQuery.isLoading || pagesQuery.isLoading) return <DetailLoading />
@@ -106,7 +186,7 @@ export default function BookDetail() {
             <img
               src={coverUrl(bookId, 480)}
               alt={`${title} 封面`}
-              className="absolute inset-0 h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-contain"
               onError={(event) => {
                 event.currentTarget.style.display = "none"
               }}
@@ -145,7 +225,14 @@ export default function BookDetail() {
           <p className="mt-2 text-sm text-ink-soft">{book.author || "未知作者"}</p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <RatingStars rating={book.rating} />
+            <RatingInput
+              value={book.rating}
+              disabled={metadataMutation.isPending}
+              onRate={(value) => void rate(value)}
+            />
+            <span className="text-xs text-ink-soft">
+              {book.rating > 0 ? `${book.rating} / 5` : "未评分"}
+            </span>
             {book.tags.length > 0 ? (
               book.tags.map((tag) => (
                 <span
@@ -160,7 +247,16 @@ export default function BookDetail() {
                 暂无标签
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => beginEdit(book)}
+              className="ml-auto rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink"
+            >
+              编辑信息
+            </button>
           </div>
+          {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
+          <p className="mt-1.5 text-[11px] text-ink-soft/65">点击星星评分，再点一次可取消。</p>
 
           <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <InfoRow label="页数" value={`${book.pageCount} 页`} />
@@ -181,7 +277,106 @@ export default function BookDetail() {
             <InfoRow label="文件更新" value={formatDate(book.mtime)} />
             <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
             <InfoRow label="文件名" value={book.filename} mono />
+            {book.note && <InfoRow label="备注" value={book.note} />}
           </dl>
+
+          {editing && (
+            <form
+              className="mt-6 rounded-xl border border-ink/10 bg-paper-deep/40 p-4 sm:p-5"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void saveMetadata()
+              }}
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="text-ink-soft">标题</span>
+                  <input
+                    value={form.title}
+                    onChange={(event) => setForm({ ...form, title: event.target.value })}
+                    placeholder={book.title || "留空则使用解析标题"}
+                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="text-ink-soft">作者</span>
+                  <input
+                    value={form.author}
+                    onChange={(event) => setForm({ ...form, author: event.target.value })}
+                    placeholder="留空则从文件名解析"
+                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                  />
+                </label>
+                <label className="block text-sm sm:col-span-2">
+                  <span className="text-ink-soft">标签</span>
+                  <input
+                    value={form.tags}
+                    onChange={(event) => setForm({ ...form, tags: event.target.value })}
+                    placeholder="用逗号分隔，例如：科幻, 冒险"
+                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="text-ink-soft">评分</span>
+                  <select
+                    value={form.rating}
+                    onChange={(event) => setForm({ ...form, rating: Number(event.target.value) })}
+                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                  >
+                    <option value={0}>未评分</option>
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <option key={value} value={value}>
+                        {"★".repeat(value)} {value} 星
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  <span className="text-ink-soft">阅读方向</span>
+                  <select
+                    value={form.direction}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        direction: event.target.value as ReadingDirection | "",
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                  >
+                    <option value="">跟随书库默认</option>
+                    <option value="rtl">从右向左</option>
+                    <option value="ltr">从左向右</option>
+                  </select>
+                </label>
+                <label className="block text-sm sm:col-span-2">
+                  <span className="text-ink-soft">备注</span>
+                  <textarea
+                    value={form.note}
+                    onChange={(event) => setForm({ ...form, note: event.target.value })}
+                    rows={2}
+                    className="mt-1 w-full resize-y rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                  />
+                </label>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={metadataMutation.isPending}
+                  className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper transition hover:opacity-85 disabled:opacity-50"
+                >
+                  {metadataMutation.isPending ? "保存中…" : "保存"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="rounded-lg border border-ink/15 px-4 py-2 text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+                >
+                  取消
+                </button>
+                {formError && <span className="text-xs text-seal">{formError}</span>}
+              </div>
+            </form>
+          )}
         </div>
       </section>
 
@@ -222,7 +417,7 @@ export default function BookDetail() {
                     }`}
                     aria-label={`从第 ${item.index + 1} 页开始阅读`}
                   >
-                    <span className="block aspect-[3/4]">
+                    <span className="block aspect-square">
                       <img
                         src={pageImageUrl(bookId, item.index, 240)}
                         alt={`第 ${item.index + 1} 页缩略图`}
@@ -274,6 +469,36 @@ export default function BookDetail() {
         )}
       </section>
     </div>
+  )
+}
+
+function RatingInput({
+  value,
+  onRate,
+  disabled,
+}: {
+  value: number
+  onRate: (value: number) => void
+  disabled?: boolean
+}) {
+  return (
+    <span className="flex items-center gap-0.5" role="group" aria-label="评分">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          disabled={disabled}
+          onClick={() => onRate(star)}
+          className={`text-lg leading-none transition disabled:cursor-wait ${
+            star <= value ? "text-amber-500" : "text-ink-soft/30 hover:text-amber-500/70"
+          }`}
+          aria-label={`${star} 星`}
+          aria-pressed={star <= value}
+        >
+          ★
+        </button>
+      ))}
+    </span>
   )
 }
 

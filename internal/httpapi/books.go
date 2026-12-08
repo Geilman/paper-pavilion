@@ -17,11 +17,15 @@ type bookDTO struct {
 	ID                    int64     `json:"id"`
 	Filename              string    `json:"filename"`
 	Title                 string    `json:"title"`
+	TitleOverride         string    `json:"titleOverride"`
 	Author                string    `json:"author"`
+	AuthorOverride        string    `json:"authorOverride"`
 	Tags                  []string  `json:"tags"`
 	Rating                int       `json:"rating"`
+	Note                  string    `json:"note"`
 	PageCount             int       `json:"pageCount"`
 	Direction             string    `json:"direction"`
+	DirectionOverride     string    `json:"directionOverride"`
 	DoublePageCoverSingle bool      `json:"doublePageCoverSingle"`
 	Size                  int64     `json:"size"`
 	Mtime                 int64     `json:"mtime"`
@@ -38,11 +42,15 @@ func toBookDTO(r library.Resolved) bookDTO {
 		ID:                    r.Book.ID,
 		Filename:              r.Book.Filename,
 		Title:                 r.Title,
+		TitleOverride:         r.Meta.Title,
 		Author:                r.Author,
+		AuthorOverride:        r.Meta.Author,
 		Tags:                  tags,
 		Rating:                r.Meta.Rating,
+		Note:                  r.Meta.Note,
 		PageCount:             r.Book.PageCount,
 		Direction:             r.Direction,
+		DirectionOverride:     r.Meta.ReadingDirection,
 		DoublePageCoverSingle: r.DoublePageCoverSingle,
 		Size:                  r.Book.Size,
 		Mtime:                 r.Book.Mtime,

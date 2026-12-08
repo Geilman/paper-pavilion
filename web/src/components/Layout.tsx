@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from "react-router-dom"
+import ThemeToggle from "./ThemeToggle"
 
 const DESKTOP_LINK =
   "rounded-full px-3 py-1.5 text-sm transition hover:bg-ink/5 hover:text-ink"
@@ -39,14 +40,17 @@ export default function Layout() {
             </span>
           </nav>
 
-          <div className="ml-auto hidden w-56 md:block">
-            <input
-              type="search"
-              disabled
-              aria-label="搜索漫画"
-              placeholder="搜索漫画（即将开放）"
-              className="w-full rounded-full border border-ink/10 bg-paper-deep/60 px-4 py-1.5 text-sm text-ink-soft placeholder:text-ink-soft/60"
-            />
+          <div className="ml-auto flex items-center gap-2">
+            <div className="hidden w-56 md:block">
+              <input
+                type="search"
+                disabled
+                aria-label="搜索漫画"
+                placeholder="搜索漫画（即将开放）"
+                className="w-full rounded-full border border-ink/10 bg-paper-deep/60 px-4 py-1.5 text-sm text-ink-soft placeholder:text-ink-soft/60"
+              />
+            </div>
+            <ThemeToggle />
           </div>
         </div>
       </header>

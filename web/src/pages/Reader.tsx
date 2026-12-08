@@ -32,8 +32,27 @@ const MIN_ZOOM = 1
 const MAX_ZOOM = 4
 const SAVE_DELAY_MS = 900
 const LAYOUT_KEY = "paper-pavilion:reader-layout"
+const SCROLL_FIT_KEY = "paper-pavilion:scroll-fit"
 
 type LayoutMode = "single" | "double" | "scroll"
+type ScrollFit = "width" | "height" | "page"
+
+const SCROLL_FIT_LABELS: Record<ScrollFit, string> = {
+  width: "适宽",
+  height: "适高",
+  page: "整页",
+}
+
+function initialScrollFit(): ScrollFit {
+  if (typeof window === "undefined") return "width"
+  try {
+    const saved = window.localStorage.getItem(SCROLL_FIT_KEY)
+    if (saved === "width" || saved === "height" || saved === "page") return saved
+  } catch {
+    // localStorage may be unavailable in private mode.
+  }
+  return "width"
+}
 
 function initialLayout(): LayoutMode {
   if (typeof window === "undefined") return "single"
@@ -48,6 +67,17 @@ function initialLayout(): LayoutMode {
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value))
+}
+
+function scrollImageClass(fit: ScrollFit): string {
+  switch (fit) {
+    case "height":
+      return "mx-auto block h-auto max-h-[calc(100dvh-7.5rem)] w-auto max-w-full object-contain"
+    case "page":
+      return "mx-auto block max-h-[calc(100dvh-7.5rem)] max-w-full object-contain"
+    default:
+      return "block h-auto w-full"
+  }
 }
 
 function imageClass(fit: FitMode, spread: boolean): string {
@@ -104,6 +134,7 @@ export default function Reader() {
   const [layout, setLayout] = useState<LayoutMode>(initialLayout)
   const [direction, setReadingDirection] = useState<ReadingDirection>("rtl")
   const [fit, setFit] = useState<FitMode>("page")
+  const [scrollFit, setScrollFit] = useState<ScrollFit>(initialScrollFit)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [chrome, setChrome] = useState(true)
@@ -168,6 +199,14 @@ export default function Reader() {
       // Ignore storage failures; the layout still works for this session.
     }
   }, [layout])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SCROLL_FIT_KEY, scrollFit)
+    } catch {
+      // Ignore storage failures; the fit still works for this session.
+    }
+  }, [scrollFit])
 
   useEffect(() => {
     if (!bookQuery.data) return
@@ -272,7 +311,7 @@ export default function Reader() {
     }
   }, [scrollMode, total])
 
-  // Entering scroll mode starts at the current page rather than the top.
+  // Entering scroll mode (or changing its fit) starts at the current page.
   useEffect(() => {
     if (!scrollMode || total === 0) return
     const timer = window.setTimeout(() => {
@@ -283,7 +322,7 @@ export default function Reader() {
     return () => window.clearTimeout(timer)
     // The page is read only when the layout switches into scroll mode.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollMode, total])
+  }, [scrollMode, scrollFit, total])
 
   // Preload the spreads around the current one.
   useEffect(() => {
@@ -562,11 +601,6 @@ export default function Reader() {
     }
   }
 
-  const onDoubleClick = () => {
-    if (zoom > 1) resetZoom()
-    else setZoom(2)
-  }
-
   const addCurrentBookmark = async () => {
     const current = pages[page]
     if (!current) return
@@ -666,22 +700,27 @@ export default function Reader() {
         onPointerMove={scrollMode ? undefined : onPointerMove}
         onPointerUp={scrollMode ? undefined : onPointerUp}
         onPointerCancel={scrollMode ? undefined : onPointerUp}
-        onDoubleClick={scrollMode ? undefined : onDoubleClick}
       >
         {scrollMode ? (
-          <div className="mx-auto w-full max-w-[880px] space-y-0.5 pb-24 pt-16 sm:px-4">
+          <div
+            className={`mx-auto w-full space-y-0.5 pb-24 pt-16 sm:px-4 ${
+              scrollFit === "width" ? "max-w-[880px]" : "max-w-[1200px]"
+            }`}
+          >
             {pages.map((item) => (
               <figure
                 key={item.index}
                 data-page={item.index}
-                className="scroll-mt-16 [contain-intrinsic-size:auto_1200px] [content-visibility:auto]"
+                className={`scroll-mt-16 [contain-intrinsic-size:auto_1200px] [content-visibility:auto] ${
+                  scrollFit === "width" ? "block" : "flex justify-center"
+                }`}
               >
                 <img
                   src={pageImageUrl(bookId, item.index, 1600)}
                   alt={`第 ${item.index + 1} 页`}
                   loading="lazy"
                   draggable={false}
-                  className="block h-auto w-full select-none bg-white"
+                  className={`select-none bg-white ${scrollImageClass(scrollFit)}`}
                 />
                 <figcaption className="sr-only">第 {item.index + 1} 页</figcaption>
               </figure>
@@ -752,6 +791,20 @@ export default function Reader() {
             active={layout === "scroll"}
             onClick={toggleScroll}
           />
+          {scrollMode && (
+            <>
+              <span className="mx-1 h-5 w-px bg-white/15" />
+              {(Object.keys(SCROLL_FIT_LABELS) as ScrollFit[]).map((value) => (
+                <ToolButton
+                  key={value}
+                  label={SCROLL_FIT_LABELS[value]}
+                  hint="显示"
+                  active={scrollFit === value}
+                  onClick={() => setScrollFit(value)}
+                />
+              ))}
+            </>
+          )}
           {!scrollMode && (
             <>
               <span className="mx-1 h-5 w-px bg-white/15" />

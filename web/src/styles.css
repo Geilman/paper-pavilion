@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @font-face {
   font-family: "LXGW WenKai";
   src: url("/fonts/lxgw-wenkai.woff2") format("woff2");
@@ -19,17 +21,16 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: #1b1916;
-    --color-paper-deep: #26221d;
-    --color-ink: #ece5d8;
-    --color-ink-soft: #a89e8e;
-    --color-seal: #c96a4f;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #1b1916;
+  --color-paper-deep: #26221d;
+  --color-ink: #ece5d8;
+  --color-ink-soft: #a89e8e;
+  --color-seal: #c96a4f;
 }
 
 @layer base {
