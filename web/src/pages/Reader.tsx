@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import {
   ApiError,
   addBookmark,
@@ -31,6 +31,20 @@ import {
 const MIN_ZOOM = 1
 const MAX_ZOOM = 4
 const SAVE_DELAY_MS = 900
+const LAYOUT_KEY = "paper-pavilion:reader-layout"
+
+type LayoutMode = "single" | "double" | "scroll"
+
+function initialLayout(): LayoutMode {
+  if (typeof window === "undefined") return "single"
+  try {
+    const saved = window.localStorage.getItem(LAYOUT_KEY)
+    if (saved === "single" || saved === "double" || saved === "scroll") return saved
+  } catch {
+    // localStorage may be unavailable in private mode.
+  }
+  return window.matchMedia("(min-width: 768px)").matches ? "double" : "single"
+}
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value))
@@ -53,9 +67,16 @@ function imageClass(fit: FitMode, spread: boolean): string {
 export default function Reader() {
   const params = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const bookId = Number(params.id)
   const validId = Number.isInteger(bookId) && bookId > 0
+  const requestedPage = useMemo(() => {
+    const raw = new URLSearchParams(location.search).get("page")
+    if (!raw) return null
+    const value = Number(raw)
+    return Number.isInteger(value) && value > 0 ? value - 1 : null
+  }, [location.search])
 
   const bookQuery = useQuery({
     queryKey: ["book", bookId],
@@ -78,27 +99,21 @@ export default function Reader() {
     enabled: validId,
   })
 
-  const pages = pagesQuery.data ?? []
-  const total = pages.length
-  const coverSingle = bookQuery.data?.doublePageCoverSingle ?? true
-
   const [page, setPage] = useState(0)
   const [ready, setReady] = useState(false)
-  const [double, setDouble] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches,
-  )
+  const [layout, setLayout] = useState<LayoutMode>(initialLayout)
   const [direction, setReadingDirection] = useState<ReadingDirection>("rtl")
   const [fit, setFit] = useState<FitMode>("page")
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [chrome, setChrome] = useState(true)
-  const [panel, setPanel] = useState<"thumbs" | "bookmarks" | null>(null)
+  const [panel, setPanel] = useState<"bookmarks" | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
   const initialized = useRef(false)
   const directionTouched = useRef(false)
-  const doubleTouched = useRef(false)
+  const layoutTouched = useRef(false)
   const latestPage = useRef({ page: 0, name: "" })
   const stageRef = useRef<HTMLDivElement | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -106,16 +121,31 @@ export default function Reader() {
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
   const swipe = useRef<{ x: number; y: number; at: number } | null>(null)
 
+  const pages = pagesQuery.data ?? []
+  const total = pages.length
+  const coverSingle = bookQuery.data?.doublePageCoverSingle ?? true
+  const double = layout === "double"
+  const scrollMode = layout === "scroll"
+
   // Restore the saved page once both pages and progress have settled.
   useEffect(() => {
     if (initialized.current || pagesQuery.isLoading || progressQuery.isLoading) return
     if (!pagesQuery.data) return
     const saved =
-      pageFromName(pagesQuery.data, progressQuery.data?.pageName) ?? progressQuery.data?.page ?? 0
+      requestedPage ??
+      pageFromName(pagesQuery.data, progressQuery.data?.pageName) ??
+      progressQuery.data?.page ??
+      0
     setPage(clampPage(saved, pagesQuery.data.length))
     initialized.current = true
     setReady(true)
-  }, [pagesQuery.data, pagesQuery.isLoading, progressQuery.data, progressQuery.isLoading])
+  }, [
+    pagesQuery.data,
+    pagesQuery.isLoading,
+    progressQuery.data,
+    progressQuery.isLoading,
+    requestedPage,
+  ])
 
   useEffect(() => {
     if (!bookQuery.data || directionTouched.current) return
@@ -125,11 +155,19 @@ export default function Reader() {
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)")
     const onChange = (event: MediaQueryListEvent) => {
-      if (!doubleTouched.current) setDouble(event.matches)
+      if (!layoutTouched.current) setLayout(event.matches ? "double" : "single")
     }
     media.addEventListener("change", onChange)
     return () => media.removeEventListener("change", onChange)
   }, [])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, layout)
+    } catch {
+      // Ignore storage failures; the layout still works for this session.
+    }
+  }, [layout])
 
   useEffect(() => {
     if (!bookQuery.data) return
@@ -204,7 +242,48 @@ export default function Reader() {
   useEffect(() => {
     setZoom(1)
     setPan({ x: 0, y: 0 })
-  }, [page, double, fit])
+  }, [page, layout, fit])
+
+  // Track the page crossing the upper third of the viewport while scrolling the long-strip view.
+  useEffect(() => {
+    if (!scrollMode) return
+    const stage = stageRef.current
+    if (!stage) return
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const figures = Array.from(stage.querySelectorAll<HTMLElement>("[data-page]"))
+      if (figures.length === 0) return
+      const line = stage.scrollTop + stage.clientHeight * 0.35
+      let current = figures[0]
+      for (const figure of figures) {
+        if (figure.offsetTop <= line) current = figure
+      }
+      setPage(Number(current.dataset.page))
+    }
+    const onScroll = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(update)
+    }
+    stage.addEventListener("scroll", onScroll, { passive: true })
+    update()
+    return () => {
+      stage.removeEventListener("scroll", onScroll)
+      if (frame !== 0) window.cancelAnimationFrame(frame)
+    }
+  }, [scrollMode, total])
+
+  // Entering scroll mode starts at the current page rather than the top.
+  useEffect(() => {
+    if (!scrollMode || total === 0) return
+    const timer = window.setTimeout(() => {
+      stageRef.current
+        ?.querySelector<HTMLElement>(`[data-page="${page}"]`)
+        ?.scrollIntoView({ block: "start" })
+    }, 0)
+    return () => window.clearTimeout(timer)
+    // The page is read only when the layout switches into scroll mode.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollMode, total])
 
   // Preload the spreads around the current one.
   useEffect(() => {
@@ -252,9 +331,19 @@ export default function Reader() {
     }
   }
 
+  const chooseLayout = (next: LayoutMode) => {
+    layoutTouched.current = true
+    setLayout(next)
+  }
+
   const toggleDouble = () => {
-    doubleTouched.current = true
-    setDouble((value) => !value)
+    layoutTouched.current = true
+    setLayout((current) => (current === "double" ? "single" : "double"))
+  }
+
+  const toggleScroll = () => {
+    layoutTouched.current = true
+    setLayout((current) => (current === "scroll" ? "single" : "scroll"))
   }
 
   const toggleFullscreen = async () => {
@@ -283,6 +372,20 @@ export default function Reader() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return
+      const navigationKeys = [
+        "ArrowRight",
+        "ArrowLeft",
+        "ArrowDown",
+        "ArrowUp",
+        "PageDown",
+        "PageUp",
+        " ",
+        "Home",
+        "End",
+      ]
+      // In the long-strip view, arrows and paging belong to the browser so
+      // the native scroll stays smooth.
+      if (scrollMode && navigationKeys.includes(event.key)) return
       const rtl = direction === "rtl"
       switch (event.key) {
         case "ArrowRight":
@@ -323,7 +426,7 @@ export default function Reader() {
           break
         case "Escape":
           if (panel) setPanel(null)
-          else navigate("/books")
+          else navigate(`/books/${bookId}`)
           break
         case "f":
         case "F":
@@ -333,9 +436,13 @@ export default function Reader() {
         case "D":
           toggleDouble()
           break
+        case "s":
+        case "S":
+          toggleScroll()
+          break
         case "t":
         case "T":
-          setPanel((value) => (value === "thumbs" ? null : "thumbs"))
+          navigate(`/books/${bookId}`)
           break
         case "b":
         case "B":
@@ -358,12 +465,13 @@ export default function Reader() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [direction, goNext, goPrev, goTo, total, panel, navigate, zoom])
+  }, [direction, goNext, goPrev, goTo, total, panel, navigate, zoom, scrollMode, bookId])
 
   useEffect(() => {
     const element = stageRef.current
     if (!element) return
     const onWheel = (event: WheelEvent) => {
+      if (scrollMode) return
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault()
         setZoom((value) => clampZoom(value - event.deltaY * 0.002))
@@ -377,7 +485,7 @@ export default function Reader() {
     }
     element.addEventListener("wheel", onWheel, { passive: false })
     return () => element.removeEventListener("wheel", onWheel)
-  }, [fit, goNext, goPrev, zoom])
+  }, [fit, goNext, goPrev, zoom, scrollMode])
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return
@@ -505,6 +613,7 @@ export default function Reader() {
   }
 
   const title = bookQuery.data?.title || bookQuery.data?.filename || "阅读"
+  const lastVisible = scrollMode ? page : (spread[spread.length - 1] ?? page)
 
   return (
     <div className="fixed inset-0 flex flex-col overflow-hidden bg-[#121110] text-white">
@@ -514,15 +623,17 @@ export default function Reader() {
         }`}
       >
         <Link
-          to="/books"
+          to={`/books/${bookId}`}
           className="rounded-full bg-white/10 px-3 py-1.5 text-sm backdrop-blur transition hover:bg-white/20"
         >
-          ← 返回
+          ← 详情
         </Link>
         <div className="min-w-0">
           <h1 className="truncate font-serif text-base font-medium">{title}</h1>
           <p className="truncate text-xs text-white/55">
-            {bookQuery.data?.author} · 第 {pageLabel(page, total, double, coverSingle)} / {total} 页
+            {bookQuery.data?.author} · 第{" "}
+            {scrollMode ? page + 1 : pageLabel(page, total, double, coverSingle)} / {total} 页
+            {scrollMode && " · 滚动"}
           </p>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
@@ -545,36 +656,63 @@ export default function Reader() {
 
       <div
         ref={stageRef}
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto"
-        style={{ touchAction: zoom > 1 ? "none" : "pan-y" }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onDoubleClick={onDoubleClick}
+        className={
+          scrollMode
+            ? "relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#121110]"
+            : "relative flex min-h-0 flex-1 items-center justify-center overflow-auto"
+        }
+        style={{ touchAction: scrollMode ? "auto" : zoom > 1 ? "none" : "pan-y" }}
+        onPointerDown={scrollMode ? undefined : onPointerDown}
+        onPointerMove={scrollMode ? undefined : onPointerMove}
+        onPointerUp={scrollMode ? undefined : onPointerUp}
+        onPointerCancel={scrollMode ? undefined : onPointerUp}
+        onDoubleClick={scrollMode ? undefined : onDoubleClick}
       >
-        <div
-          className="flex h-full w-full items-center justify-center gap-0.5"
-          style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            transformOrigin: "center center",
-          }}
-        >
-          {displayPages.map((index) => (
-            <img
-              key={index}
-              src={pageImageUrl(bookId, index, fit === "original" ? undefined : 1600)}
-              alt={`第 ${index + 1} 页`}
-              draggable={false}
-              className={`select-none bg-white object-contain shadow-2xl ${imageClass(fit, displayPages.length > 1)}`}
-            />
-          ))}
-        </div>
-
-        {zoom > 1 && (
-          <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs text-white/75">
-            {Math.round(zoom * 100)}% · 拖动画面查看
+        {scrollMode ? (
+          <div className="mx-auto w-full max-w-[880px] space-y-0.5 pb-24 pt-16 sm:px-4">
+            {pages.map((item) => (
+              <figure
+                key={item.index}
+                data-page={item.index}
+                className="scroll-mt-16 [contain-intrinsic-size:auto_1200px] [content-visibility:auto]"
+              >
+                <img
+                  src={pageImageUrl(bookId, item.index, 1600)}
+                  alt={`第 ${item.index + 1} 页`}
+                  loading="lazy"
+                  draggable={false}
+                  className="block h-auto w-full select-none bg-white"
+                />
+                <figcaption className="sr-only">第 {item.index + 1} 页</figcaption>
+              </figure>
+            ))}
           </div>
+        ) : (
+          <>
+            <div
+              className="flex h-full w-full items-center justify-center gap-0.5"
+              style={{
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transformOrigin: "center center",
+              }}
+            >
+              {displayPages.map((index) => (
+                <img
+                  key={index}
+                  src={pageImageUrl(bookId, index, fit === "original" ? undefined : 1600)}
+                  alt={`第 ${index + 1} 页`}
+                  draggable={false}
+                  className={`select-none bg-white object-contain shadow-2xl ${imageClass(fit, displayPages.length > 1)}`}
+                />
+              ))}
+            </div>
+
+            {zoom > 1 && (
+              <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs text-white/75">
+                {Math.round(zoom * 100)}% · 拖动画面查看
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -583,44 +721,65 @@ export default function Reader() {
           chrome ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-1 text-sm">
-          <ToolButton label="上一页" hint="←" onClick={goPrev} disabled={spread[0] === 0} />
-          <ToolButton label="下一页" hint="→" onClick={goNext} disabled={spread[spread.length - 1] >= total - 1} />
-          <span className="mx-1 h-5 w-px bg-white/15" />
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-1 text-sm">
+          {!scrollMode && (
+            <>
+              <ToolButton label="上一页" hint="←" onClick={goPrev} disabled={spread[0] === 0} />
+              <ToolButton
+                label="下一页"
+                hint="→"
+                onClick={goNext}
+                disabled={spread[spread.length - 1] >= total - 1}
+              />
+              <span className="mx-1 h-5 w-px bg-white/15" />
+            </>
+          )}
           <ToolButton
-            label={double ? "双页" : "单页"}
+            label="单页"
+            hint="单页"
+            active={layout === "single"}
+            onClick={() => chooseLayout("single")}
+          />
+          <ToolButton
+            label="双页"
             hint="d"
-            active={double}
+            active={layout === "double"}
             onClick={toggleDouble}
           />
           <ToolButton
-            label={direction === "rtl" ? "从右向左" : "从左向右"}
-            hint="方向"
-            onClick={() => void toggleDirection()}
+            label="滚动"
+            hint="s"
+            active={layout === "scroll"}
+            onClick={toggleScroll}
           />
-          <ToolButton label={FIT_LABELS[fit]} hint="显示" onClick={() => setFit(nextFit(fit))} />
-          <ToolButton
-            label="缩小"
-            hint="−"
-            onClick={() => zoomBy(-0.25)}
-            disabled={zoom <= MIN_ZOOM}
-          />
-          <span className="min-w-12 text-center text-xs tabular-nums text-white/65">
-            {Math.round(zoom * 100)}%
-          </span>
-          <ToolButton
-            label="放大"
-            hint="+"
-            onClick={() => zoomBy(0.25)}
-            disabled={zoom >= MAX_ZOOM}
-          />
+          {!scrollMode && (
+            <>
+              <span className="mx-1 h-5 w-px bg-white/15" />
+              <ToolButton
+                label={direction === "rtl" ? "从右向左" : "从左向右"}
+                hint="方向"
+                onClick={() => void toggleDirection()}
+              />
+              <ToolButton label={FIT_LABELS[fit]} hint="显示" onClick={() => setFit(nextFit(fit))} />
+              <ToolButton
+                label="缩小"
+                hint="−"
+                onClick={() => zoomBy(-0.25)}
+                disabled={zoom <= MIN_ZOOM}
+              />
+              <span className="min-w-12 text-center text-xs tabular-nums text-white/65">
+                {Math.round(zoom * 100)}%
+              </span>
+              <ToolButton
+                label="放大"
+                hint="+"
+                onClick={() => zoomBy(0.25)}
+                disabled={zoom >= MAX_ZOOM}
+              />
+            </>
+          )}
           <span className="mx-1 h-5 w-px bg-white/15" />
-          <ToolButton
-            label="缩略图"
-            hint="t"
-            active={panel === "thumbs"}
-            onClick={() => setPanel((value) => (value === "thumbs" ? null : "thumbs"))}
-          />
+          <ToolButton label="页面" hint="t" onClick={() => navigate(`/books/${bookId}`)} />
           <ToolButton
             label={currentBookmark ? "已书签" : "书签"}
             hint="b"
@@ -628,10 +787,10 @@ export default function Reader() {
             onClick={() => setPanel((value) => (value === "bookmarks" ? null : "bookmarks"))}
           />
         </div>
-        <div className="mx-auto mt-2 h-0.5 max-w-3xl overflow-hidden rounded-full bg-white/15">
+        <div className="mx-auto mt-2 h-0.5 max-w-4xl overflow-hidden rounded-full bg-white/15">
           <div
             className="h-full rounded-full bg-white/75 transition-[width] duration-150"
-            style={{ width: `${((spread[spread.length - 1] + 1) / total) * 100}%` }}
+            style={{ width: `${((lastVisible + 1) / total) * 100}%` }}
           />
         </div>
       </footer>
@@ -643,7 +802,7 @@ export default function Reader() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-              <h2 className="font-serif text-base">{panel === "thumbs" ? "页面缩略图" : "书签"}</h2>
+              <h2 className="font-serif text-base">书签</h2>
               <button
                 type="button"
                 onClick={() => setPanel(null)}
@@ -654,88 +813,57 @@ export default function Reader() {
               </button>
             </div>
 
-            {panel === "thumbs" ? (
-              <div className="grid min-h-0 flex-1 grid-cols-3 gap-2 overflow-y-auto p-3">
-                {pages.map((item) => {
-                  const active = spread.includes(item.index)
-                  return (
-                    <button
-                      key={item.index}
-                      type="button"
-                      onClick={() => {
-                        goTo(item.index)
-                        setPanel(null)
-                      }}
-                      className={`group relative overflow-hidden rounded-md ring-1 transition ${
-                        active ? "ring-2 ring-amber-300" : "ring-white/10 hover:ring-white/35"
-                      }`}
-                    >
-                      <img
-                        src={pageImageUrl(bookId, item.index, 160)}
-                        alt={`第 ${item.index + 1} 页`}
-                        loading="lazy"
-                        className="aspect-[3/4] w-full bg-white object-cover"
-                      />
-                      <span className="absolute bottom-0 left-0 right-0 bg-black/55 py-0.5 text-center text-[10px] tabular-nums text-white/85">
-                        {item.index + 1}
-                      </span>
-                    </button>
-                  )
-                })}
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="border-b border-white/10 p-3">
+                <button
+                  type="button"
+                  onClick={() => void addCurrentBookmark()}
+                  className="w-full rounded-lg border border-white/15 px-3 py-2 text-sm transition hover:bg-white/10"
+                >
+                  {currentBookmark
+                    ? `更新第 ${spread[0] + 1} 页书签`
+                    : `为第 ${spread[0] + 1} 页加书签`}
+                </button>
               </div>
-            ) : (
-              <div className="flex min-h-0 flex-1 flex-col">
-                <div className="border-b border-white/10 p-3">
-                  <button
-                    type="button"
-                    onClick={() => void addCurrentBookmark()}
-                    className="w-full rounded-lg border border-white/15 px-3 py-2 text-sm transition hover:bg-white/10"
-                  >
-                    {currentBookmark
-                      ? `更新第 ${spread[0] + 1} 页书签`
-                      : `为第 ${spread[0] + 1} 页加书签`}
-                  </button>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                  {bookmarksQuery.isLoading ? (
-                    <p className="text-sm text-white/50">读取书签…</p>
-                  ) : (bookmarksQuery.data ?? []).length === 0 ? (
-                    <p className="text-sm text-white/50">还没有书签。翻到想记住的页面，点上面的按钮。</p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {(bookmarksQuery.data ?? []).map((bookmark) => (
-                        <li
-                          key={bookmark.id}
-                          className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 p-2"
+              <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                {bookmarksQuery.isLoading ? (
+                  <p className="text-sm text-white/50">读取书签…</p>
+                ) : (bookmarksQuery.data ?? []).length === 0 ? (
+                  <p className="text-sm text-white/50">还没有书签。翻到想记住的页面，点上面的按钮。</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {(bookmarksQuery.data ?? []).map((bookmark) => (
+                      <li
+                        key={bookmark.id}
+                        className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 p-2"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            goTo(bookmark.page)
+                            setPanel(null)
+                          }}
+                          className="min-w-0 flex-1 text-left"
                         >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              goTo(bookmark.page)
-                              setPanel(null)
-                            }}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <span className="block text-sm">第 {bookmark.page + 1} 页</span>
-                            {bookmark.note && (
-                              <span className="block truncate text-xs text-white/55">{bookmark.note}</span>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void removeBookmark(bookmark.id)}
-                            className="rounded px-2 py-1 text-xs text-white/45 transition hover:bg-white/10 hover:text-red-300"
-                            aria-label={`删除第 ${bookmark.page + 1} 页书签`}
-                          >
-                            删除
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                          <span className="block text-sm">第 {bookmark.page + 1} 页</span>
+                          {bookmark.note && (
+                            <span className="block truncate text-xs text-white/55">{bookmark.note}</span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeBookmark(bookmark.id)}
+                          className="rounded px-2 py-1 text-xs text-white/45 transition hover:bg-white/10 hover:text-red-300"
+                          aria-label={`删除第 ${bookmark.page + 1} 页书签`}
+                        >
+                          删除
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-            )}
+            </div>
           </aside>
         </div>
       )}

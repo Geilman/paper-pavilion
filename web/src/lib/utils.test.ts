@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { gradientFor, hashSeed, initialOf } from "./utils"
+import { formatBytes, formatDate, gradientFor, hashSeed, initialOf } from "./utils"
 
 describe("initialOf", () => {
   it("取首个字符", () => {
@@ -31,5 +31,26 @@ describe("hashSeed", () => {
   it("返回非负整数", () => {
     expect(Number.isInteger(hashSeed("纸间阁"))).toBe(true)
     expect(hashSeed("纸间阁")).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe("formatBytes", () => {
+  it("按单位格式化", () => {
+    expect(formatBytes(0)).toBe("0 B")
+    expect(formatBytes(1024)).toBe("1.0 KB")
+    expect(formatBytes(6.8 * 1024 * 1024)).toBe("6.8 MB")
+    expect(formatBytes(2 * 1024 ** 3)).toBe("2.0 GB")
+  })
+})
+
+describe("formatDate", () => {
+  it("支持 Unix 秒与 ISO 字符串", () => {
+    expect(formatDate(0)).toBe("1970/01/01")
+    expect(formatDate("2026-12-08T15:00:00+08:00")).toBe("2026/12/08")
+  })
+
+  it("缺值回退横线", () => {
+    expect(formatDate(undefined)).toBe("—")
+    expect(formatDate("")).toBe("—")
   })
 })

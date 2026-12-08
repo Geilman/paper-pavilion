@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -13,16 +14,19 @@ import (
 )
 
 type bookDTO struct {
-	ID                    int64    `json:"id"`
-	Filename              string   `json:"filename"`
-	Title                 string   `json:"title"`
-	Author                string   `json:"author"`
-	Tags                  []string `json:"tags"`
-	Rating                int      `json:"rating"`
-	PageCount             int      `json:"pageCount"`
-	Direction             string   `json:"direction"`
-	DoublePageCoverSingle bool     `json:"doublePageCoverSingle"`
-	Missing               bool     `json:"missing"`
+	ID                    int64     `json:"id"`
+	Filename              string    `json:"filename"`
+	Title                 string    `json:"title"`
+	Author                string    `json:"author"`
+	Tags                  []string  `json:"tags"`
+	Rating                int       `json:"rating"`
+	PageCount             int       `json:"pageCount"`
+	Direction             string    `json:"direction"`
+	DoublePageCoverSingle bool      `json:"doublePageCoverSingle"`
+	Size                  int64     `json:"size"`
+	Mtime                 int64     `json:"mtime"`
+	AddedAt               time.Time `json:"addedAt"`
+	Missing               bool      `json:"missing"`
 }
 
 func toBookDTO(r library.Resolved) bookDTO {
@@ -40,6 +44,9 @@ func toBookDTO(r library.Resolved) bookDTO {
 		PageCount:             r.Book.PageCount,
 		Direction:             r.Direction,
 		DoublePageCoverSingle: r.DoublePageCoverSingle,
+		Size:                  r.Book.Size,
+		Mtime:                 r.Book.Mtime,
+		AddedAt:               r.Book.CreatedAt,
 		Missing:               r.Book.Missing,
 	}
 }

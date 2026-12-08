@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom"
 import Layout from "./components/Layout"
 import AllBooks from "./pages/AllBooks"
 import AuthorPage from "./pages/AuthorPage"
+import BookDetail from "./pages/BookDetail"
 import Bookshelf from "./pages/Bookshelf"
 import Reader from "./pages/Reader"
 
@@ -40,6 +41,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Bookshelf />} />
             <Route path="books" element={<AllBooks />} />
+            <Route path="books/:id" element={<BookDetail />} />
             <Route path="authors/:name" element={<AuthorPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>

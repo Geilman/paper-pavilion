@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -98,6 +99,24 @@ func (d Deps) bookPath(b model.Book) (string, bool) {
 		return "", false
 	}
 	return filepath.Join(d.Config.LibraryDir, b.Filename), true
+}
+
+func (d Deps) downloadBook(w http.ResponseWriter, r *http.Request) {
+	b, ok := d.loadBook(w, r)
+	if !ok {
+		return
+	}
+	path, ok := d.bookPath(b)
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "漫画文件不存在")
+		return
+	}
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": b.Filename})
+	if disposition != "" {
+		w.Header().Set("Content-Disposition", disposition)
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	http.ServeFile(w, r, path)
 }
 
 func (d Deps) listPages(w http.ResponseWriter, r *http.Request) {

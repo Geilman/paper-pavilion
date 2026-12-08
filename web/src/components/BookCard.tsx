@@ -21,7 +21,7 @@ export default function BookCard({ book }: { book: Book }) {
   const { from, to } = gradientFor(label)
 
   return (
-    <Link to={`/books/${book.id}/read`} className="group block" aria-label={`阅读 ${label}`}>
+    <Link to={`/books/${book.id}`} className="group block" aria-label={`查看 ${label}`}>
       <div
         className="relative aspect-[3/4] overflow-hidden rounded-xl shadow-sm ring-1 ring-ink/10 transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
         style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
@@ -40,7 +40,7 @@ export default function BookCard({ book }: { book: Book }) {
         />
         <span className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/25 to-transparent" />
         <span className="absolute inset-x-0 bottom-0 flex translate-y-1 items-center justify-center bg-black/45 py-1.5 text-xs text-white/90 opacity-0 backdrop-blur-sm transition group-hover:translate-y-0 group-hover:opacity-100">
-          开始阅读
+          查看详情
         </span>
       </div>
 

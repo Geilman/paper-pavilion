@@ -39,6 +39,7 @@ func New(d Deps) http.Handler {
 		api.Get("/books/{id}/pages", d.listPages)
 		api.Get("/books/{id}/pages/{index}/image", d.pageImage)
 		api.Get("/books/{id}/cover", d.coverImage)
+		api.Get("/books/{id}/download", d.downloadBook)
 		api.Get("/books/{id}/progress", d.getProgress)
 		api.Put("/books/{id}/progress", d.putProgress)
 		api.Post("/books/{id}/history", d.addHistory)

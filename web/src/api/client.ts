@@ -10,6 +10,9 @@ export type Book = {
   pageCount: number
   direction: ReadingDirection
   doublePageCoverSingle: boolean
+  size: number
+  mtime: number
+  addedAt: string
   missing: boolean
 }
 
@@ -150,6 +153,10 @@ export function coverUrl(bookId: number, width = 480): string {
 export function pageImageUrl(bookId: number, index: number, width?: number): string {
   const suffix = width ? `?w=${width}` : ""
   return `${BASE}/books/${bookId}/pages/${index}/image${suffix}`
+}
+
+export function downloadUrl(bookId: number): string {
+  return `${BASE}/books/${bookId}/download`
 }
 
 export async function fetchPages(bookId: number): Promise<Page[]> {

@@ -57,6 +57,39 @@ func doJSON(t *testing.T, h http.Handler, method, path, body string) *httptest.R
 	return rec
 }
 
+func TestDownloadBook(t *testing.T) {
+	d := newTestDeps(t, "")
+	writeImageZip(t, d.Config.LibraryDir, "下载测试.zip", 2)
+	book := insertBook(t, d.Store, "下载测试.zip", "下载测试", "作者", 2)
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/books/"+itoa64(book.ID)+"/download")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("download status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/zip" {
+		t.Fatalf("download content type = %q", ct)
+	}
+	disposition := rec.Header().Get("Content-Disposition")
+	if !strings.Contains(disposition, "attachment") || !strings.Contains(disposition, "filename") {
+		t.Fatalf("download disposition = %q", disposition)
+	}
+	if !bytes.HasPrefix(rec.Body.Bytes(), []byte("PK")) {
+		t.Fatalf("download body is not a zip: %q", rec.Body.Bytes()[:min(8, rec.Body.Len())])
+	}
+}
+
+func TestDownloadMissingBook(t *testing.T) {
+	d := newTestDeps(t, "")
+	book := insertBook(t, d.Store, "gone.zip", "不存在", "作者", 1)
+	h := New(d)
+
+	rec := doRequest(t, h, http.MethodGet, "/api/books/"+itoa64(book.ID)+"/download")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing download status = %d, want 404", rec.Code)
+	}
+}
+
 func TestReaderPagesAndImages(t *testing.T) {
 	d := newTestDeps(t, "")
 	writeImageZip(t, d.Config.LibraryDir, "A.zip", 3)

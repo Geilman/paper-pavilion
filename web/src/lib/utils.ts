@@ -25,3 +25,23 @@ export function initialOf(text: string): string {
   if (!trimmed) return "书"
   return Array.from(trimmed)[0].toUpperCase()
 }
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B"
+  const units = ["B", "KB", "MB", "GB", "TB"]
+  const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
+  const value = bytes / 1024 ** index
+  const digits = index === 0 || value >= 10 ? 0 : 1
+  return `${value.toFixed(digits)} ${units[index]}`
+}
+
+export function formatDate(value: string | number | undefined): string {
+  if (value === undefined || value === "") return "—"
+  const date = typeof value === "number" ? new Date(value * 1000) : new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date)
+}

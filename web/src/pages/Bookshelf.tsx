@@ -229,7 +229,7 @@ function ContinueShelf({ items }: { items: ContinueItem[] }) {
           return (
             <Link
               key={book.id}
-              to={`/books/${book.id}/read`}
+              to={`/books/${book.id}/read?page=${progress.page + 1}`}
               className="flex w-64 shrink-0 snap-start gap-3 rounded-xl border border-ink/10 bg-white/40 p-2.5 transition hover:border-ink/25 hover:bg-white/70 dark:bg-white/5 dark:hover:bg-white/10"
             >
               <span className="relative h-24 w-16 shrink-0 overflow-hidden rounded-md bg-paper-deep">
