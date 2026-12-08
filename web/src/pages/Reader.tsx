@@ -981,7 +981,7 @@ function ReaderError({ message }: { message: string }) {
       <div className="text-center">
         <p className="font-serif text-xl">{message}</p>
         <Link
-          to="/books"
+          to="/"
           className="mt-6 inline-block rounded-full bg-white/10 px-5 py-2 text-sm transition hover:bg-white/20"
         >
           回到全部漫画

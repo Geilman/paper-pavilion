@@ -51,6 +51,15 @@ export function hasActiveFilters(filters: BookFilters): boolean {
   )
 }
 
+export function matchesBookQuery(book: Book, query: string): boolean {
+  const needle = query.trim().toLocaleLowerCase()
+  if (!needle) return true
+  return [bookTitle(book), book.filename, book.author, ...book.tags]
+    .join("\n")
+    .toLocaleLowerCase()
+    .includes(needle)
+}
+
 export function bookTitle(book: Book): string {
   return (book.title || book.filename || "").trim()
 }
@@ -144,6 +153,15 @@ export function authorOptions(books: readonly Book[]): BookOption[] {
     counts.set(book.author, (counts.get(book.author) ?? 0) + 1)
   }
   return optionsFromCounts(counts)
+}
+
+export function topAuthorOptions(books: readonly Book[], limit = 4): BookOption[] {
+  return authorOptions(books)
+    .sort(
+      (left, right) =>
+        right.count - left.count || compareText(left.label, right.label),
+    )
+    .slice(0, Math.max(0, limit))
 }
 
 export function tagOptions(books: readonly Book[]): BookOption[] {

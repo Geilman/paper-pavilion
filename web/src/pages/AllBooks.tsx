@@ -1,8 +1,9 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "react-router-dom"
-import { ApiError, fetchBooks, type Book } from "../api/client"
+import { Link, useOutletContext } from "react-router-dom"
+import { ApiError, coverUrl, fetchBooks, type Book } from "../api/client"
 import BookCard, { RatingStars } from "../components/BookCard"
+import type { BooksOutletContext } from "../lib/layout"
 import {
   ALL_FILTER,
   EMPTY_BOOK_FILTERS,
@@ -10,82 +11,204 @@ import {
   authorOptions,
   filterAndSortBooks,
   hasActiveFilters,
+  matchesBookQuery,
   nextSort,
   tagOptions,
+  topAuthorOptions,
   type BookFilters,
+  type BookOption,
   type BookSort,
   type SortKey,
   type RatingFilter,
 } from "../lib/bookTable"
-import {
-  readAllBooksView,
-  saveAllBooksView,
-  type AllBooksView,
-} from "../lib/prefs"
 import { formatBytes, formatDate } from "../lib/utils"
 
 const GRID_SKELETON_COUNT = 12
 const LIST_SKELETON_COUNT = 8
 
-const FILTER_CLASS =
-  "max-w-[7.5rem] rounded border border-ink/15 bg-paper/70 px-1 py-0.5 text-[10px] text-ink-soft outline-none transition focus:border-ink/40 dark:bg-paper-deep/70"
+const SELECT_CLASS =
+  "h-9 cursor-pointer appearance-none rounded-full border border-ink/10 bg-paper py-0 pl-3 pr-7 text-[12.5px] text-ink-soft outline-none transition hover:border-ink/20 hover:text-ink focus:border-seal"
 
 const RATING_FILTERS: { value: RatingFilter; label: string }[] = [
   { value: "all", label: "全部评分" },
   { value: "unrated", label: "未评分" },
-  { value: 5, label: "≥5 星" },
-  { value: 4, label: "≥4 星" },
-  { value: 3, label: "≥3 星" },
-  { value: 2, label: "≥2 星" },
-  { value: 1, label: "≥1 星" },
+  { value: 5, label: "5 星" },
+  { value: 4, label: "4 星以上" },
+  { value: 3, label: "3 星以上" },
+  { value: 2, label: "2 星以上" },
+  { value: 1, label: "1 星以上" },
 ]
 
+const SORT_OPTIONS: { value: string; label: string }[] = [
+  { value: "addedAt:desc", label: "最近添加" },
+  { value: "title:asc", label: "标题" },
+  { value: "author:asc", label: "作者" },
+  { value: "rating:desc", label: "评分" },
+  { value: "pageCount:desc", label: "页数" },
+  { value: "size:desc", label: "文件大小" },
+]
+
+const SORT_LABELS: Record<SortKey, string> = {
+  title: "标题",
+  author: "作者",
+  rating: "评分",
+  pageCount: "页数",
+  addedAt: "最近添加",
+  size: "文件大小",
+}
+
 export default function AllBooks() {
+  const { view, query, setQuery } = useOutletContext<BooksOutletContext>()
   const booksQuery = useQuery({ queryKey: ["books"], queryFn: fetchBooks })
   const books = useMemo(
     () => (booksQuery.data ?? []).filter((book) => !book.missing),
     [booksQuery.data],
   )
-  const [view, setView] = useState<AllBooksView>(readAllBooksView)
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
 
+  const searchedBooks = useMemo(
+    () => books.filter((book) => matchesBookQuery(book, query)),
+    [books, query],
+  )
   const filteredBooks = useMemo(
-    () => filterAndSortBooks(books, filters, sort),
-    [books, filters, sort],
+    () => filterAndSortBooks(searchedBooks, filters, sort),
+    [searchedBooks, filters, sort],
   )
   const authors = useMemo(() => authorOptions(books), [books])
+  const topAuthors = useMemo(() => topAuthorOptions(books, 4), [books])
   const tags = useMemo(() => tagOptions(books), [books])
-  const filtersActive = hasActiveFilters(filters)
-
-  const changeView = (next: AllBooksView) => {
-    setView(next)
-    saveAllBooksView(next)
-    if (next === "grid") setFilters(EMPTY_BOOK_FILTERS)
-  }
+  const filtersActive = hasActiveFilters(filters) || query.trim() !== ""
+  const sortValue = `${sort.key}:${sort.direction}`
+  const sortOptions = useMemo(() => {
+    if (SORT_OPTIONS.some((option) => option.value === sortValue)) return SORT_OPTIONS
+    return [
+      ...SORT_OPTIONS,
+      {
+        value: sortValue,
+        label: `${SORT_LABELS[sort.key]}${sort.direction === "asc" ? "升序" : "降序"}`,
+      },
+    ]
+  }, [sort.key, sort.direction, sortValue])
+  const sortIsDefault =
+    sort.key === DEFAULT_BOOK_SORT.key && sort.direction === DEFAULT_BOOK_SORT.direction
 
   const changeSort = (key: SortKey) => setSort((current) => nextSort(current, key))
 
-  const clearFilters = () => setFilters(EMPTY_BOOK_FILTERS)
-
-  const countLabel = booksQuery.isLoading
-    ? "正在读取书库…"
-    : filtersActive
-      ? `共 ${filteredBooks.length} / ${books.length} 部漫画`
-      : `共 ${books.length} 部漫画`
+  const clearFilters = () => {
+    setFilters(EMPTY_BOOK_FILTERS)
+    setSort(DEFAULT_BOOK_SORT)
+    setQuery("")
+  }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-2xl font-semibold tracking-wide">全部漫画</h1>
-          <p className="mt-1 text-sm text-ink-soft">{countLabel}</p>
+    <div className="space-y-5">
+      <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-ink/10 bg-paper-deep/85 px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <AuthorPicker
+            authors={authors}
+            selected={filters.author}
+            total={books.length}
+            onSelect={(author) => setFilters((current) => ({ ...current, author }))}
+          />
+          {topAuthors.map((author) => {
+            const active = filters.author === author.value
+            return (
+              <button
+                key={author.value}
+                type="button"
+                onClick={() =>
+                  setFilters((current) => ({
+                    ...current,
+                    author: active ? ALL_FILTER : author.value,
+                  }))
+                }
+                aria-pressed={active}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] transition ${
+                  active
+                    ? "bg-seal/15 text-seal ring-1 ring-seal/30 dark:bg-seal/20"
+                    : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                }`}
+              >
+                <span className="max-w-[6.5rem] truncate">{author.label}</span>
+                <span className="text-[10px] tabular-nums opacity-60">{author.count}</span>
+              </button>
+            )
+          })}
         </div>
-        <ViewToggle value={view} onChange={changeView} />
-      </header>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filtersActive && (
+            <span className="px-1 text-[11px] tabular-nums text-ink-soft/80">
+              {filteredBooks.length} / {books.length}
+            </span>
+          )}
+
+          {tags.length > 0 && (
+            <Select
+              label="筛选标签"
+              value={filters.tag}
+              onChange={(tag) => setFilters((current) => ({ ...current, tag }))}
+            >
+              <option value={ALL_FILTER}>全部标签</option>
+              {tags.map((tag) => (
+                <option key={tag.value} value={tag.value}>
+                  {tag.label}（{tag.count}）
+                </option>
+              ))}
+            </Select>
+          )}
+
+          <Select
+            label="筛选评分"
+            value={String(filters.rating)}
+            onChange={(value) =>
+              setFilters((current) => ({ ...current, rating: parseRatingFilter(value) }))
+            }
+          >
+            {RATING_FILTERS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            label="排序方式"
+            value={sortValue}
+            onChange={(value) => setSort(parseSortValue(value))}
+          >
+            {sortOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+
+          <button
+            type="button"
+            onClick={clearFilters}
+            disabled={!filtersActive && sortIsDefault}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-40"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            重置
+          </button>
+        </div>
+      </div>
 
       {booksQuery.isError ? (
-        <div className="rounded-2xl border border-ink/15 bg-paper-deep/40 px-6 py-12 text-center">
+        <div className="rounded-2xl border border-ink/10 bg-paper-deep/50 px-6 py-16 text-center">
           <p className="text-sm text-ink-soft">
             {booksQuery.error instanceof ApiError ? booksQuery.error.message : "书库加载失败"}
           </p>
@@ -104,24 +227,30 @@ export default function AllBooks() {
           <GridSkeleton />
         )
       ) : books.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-ink/20 bg-paper-deep/40 px-6 py-16 text-center text-sm text-ink-soft">
-          书库还没有漫画，先去书架扫描吧。
-        </p>
-      ) : view === "list" ? (
-        <BookTable
-          books={filteredBooks}
-          authors={authors}
-          tags={tags}
-          filters={filters}
-          sort={sort}
-          onFilterChange={setFilters}
-          onSort={changeSort}
-          onClearFilters={clearFilters}
+        <EmptyState
+          title="书库还是空的"
+          hint="把 ZIP 漫画放进 library 目录，然后在设置页重新扫描。"
         />
+      ) : filteredBooks.length === 0 ? (
+        <EmptyState
+          title="没有符合条件的漫画"
+          hint={query ? `没有找到与「${query}」相关的作品。` : "试试放宽筛选条件。"}
+          action={
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-5 rounded-full border border-ink/20 px-4 py-1.5 text-sm text-ink transition hover:bg-ink/5"
+            >
+              清除筛选
+            </button>
+          }
+        />
+      ) : view === "list" ? (
+        <BookTable books={filteredBooks} sort={sort} onSort={changeSort} />
       ) : (
-        <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-          {books.map((book) => (
-            <BookCard key={book.id} book={book} />
+        <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {filteredBooks.map((book, index) => (
+            <BookCard key={book.id} book={book} index={index + 1} />
           ))}
         </div>
       )}
@@ -129,192 +258,249 @@ export default function AllBooks() {
   )
 }
 
-function ViewToggle({
-  value,
-  onChange,
+function EmptyState({
+  title,
+  hint,
+  action,
 }: {
-  value: AllBooksView
-  onChange: (view: AllBooksView) => void
+  title: string
+  hint: string
+  action?: ReactNode
 }) {
   return (
-    <div
-      role="group"
-      aria-label="视图方式"
-      className="flex items-center gap-0.5 rounded-full border border-ink/15 bg-paper-deep/40 p-0.5"
-    >
-      <ViewButton active={value === "grid"} label="封面" onClick={() => onChange("grid")}>
-        <svg
-          viewBox="0 0 24 24"
-          className="h-3.5 w-3.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          aria-hidden="true"
-        >
-          <rect x="4" y="4" width="6" height="6" rx="1" />
-          <rect x="14" y="4" width="6" height="6" rx="1" />
-          <rect x="4" y="14" width="6" height="6" rx="1" />
-          <rect x="14" y="14" width="6" height="6" rx="1" />
-        </svg>
-      </ViewButton>
-      <ViewButton active={value === "list"} label="列表" onClick={() => onChange("list")}>
+    <div className="rounded-2xl border border-dashed border-ink/20 bg-paper-deep/40 px-6 py-20 text-center">
+      <p className="font-serif text-lg text-ink">{title}</p>
+      <p className="mt-2 text-sm text-ink-soft">{hint}</p>
+      {action}
+    </div>
+  )
+}
+
+function Select({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
+}) {
+  return (
+    <div className="relative">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={SELECT_CLASS}
+      >
+        {children}
+      </select>
+      <svg
+        viewBox="0 0 24 24"
+        className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-ink-soft/60"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        aria-hidden="true"
+      >
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </div>
+  )
+}
+
+function AuthorPicker({
+  authors,
+  selected,
+  total,
+  onSelect,
+}: {
+  authors: BookOption[]
+  selected: string
+  total: number
+  onSelect: (author: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const [sortBy, setSortBy] = useState<"count" | "name">("count")
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", onPointerDown)
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown)
+      document.removeEventListener("keydown", onKeyDown)
+    }
+  }, [open])
+
+  const visibleAuthors = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    return authors
+      .filter((author) => !needle || author.label.toLowerCase().includes(needle))
+      .sort((left, right) =>
+        sortBy === "count"
+          ? right.count - left.count || left.label.localeCompare(right.label, "zh")
+          : left.label.localeCompare(right.label, "zh"),
+      )
+  }, [authors, search, sortBy])
+
+  const pick = (author: string) => {
+    onSelect(author)
+    setOpen(false)
+    setSearch("")
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[12.5px] transition ${
+          selected !== ALL_FILTER
+            ? "border-seal/30 bg-seal/15 text-seal"
+            : "border-ink/10 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
+        }`}
+      >
         <svg
           viewBox="0 0 24 24"
           className="h-3.5 w-3.5"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
-          strokeLinecap="round"
           aria-hidden="true"
         >
-          <path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11" />
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
-      </ViewButton>
-    </div>
-  )
-}
+        <span className="max-w-[7rem] truncate">
+          {selected === ALL_FILTER ? "作者" : selected}
+        </span>
+        <span className="rounded-full bg-ink/5 px-1.5 text-[10px] tabular-nums text-ink-soft">
+          {authors.length || total}
+        </span>
+        <svg
+          viewBox="0 0 24 24"
+          className={`h-3 w-3 transition ${open ? "rotate-180" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
 
-function ViewButton({
-  active,
-  label,
-  onClick,
-  children,
-}: {
-  active: boolean
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition ${
-        active ? "bg-ink text-paper" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-      }`}
-    >
-      {children}
-      {label}
-    </button>
-  )
-}
+      {open && (
+        <div className="absolute left-0 top-[calc(100%+8px)] z-40 w-[320px] max-w-[calc(100vw-44px)] overflow-hidden rounded-[14px] border border-ink/10 bg-paper shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)]">
+          <div className="border-b border-ink/10 p-3">
+            <div className="relative">
+              <svg
+                viewBox="0 0 24 24"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft/60"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                autoFocus
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="搜索作者…"
+                aria-label="搜索作者"
+                className="h-9 w-full rounded-full border border-ink/10 bg-paper-deep pl-8 pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white dark:focus:bg-white/5"
+              />
+            </div>
+          </div>
 
-function BookTable({
-  books,
-  authors,
-  tags,
-  filters,
-  sort,
-  onFilterChange,
-  onSort,
-  onClearFilters,
-}: {
-  books: Book[]
-  authors: ReturnType<typeof authorOptions>
-  tags: ReturnType<typeof tagOptions>
-  filters: BookFilters
-  sort: BookSort
-  onFilterChange: (filters: BookFilters) => void
-  onSort: (key: SortKey) => void
-  onClearFilters: () => void
-}) {
-  return (
-    <div className="overflow-x-auto rounded-xl border border-ink/10 bg-white/30 dark:border-white/10 dark:bg-white/5">
-      <table
-        className="w-full min-w-[780px] border-collapse text-left text-sm"
-        aria-label="全部漫画列表"
-      >
-        <thead className="bg-paper-deep/40 text-xs text-ink-soft">
-          <tr>
-            <SortHeader
-              label="标题"
-              column="title"
-              sort={sort}
-              onSort={onSort}
-              className="w-[27%]"
-            />
-            <SortHeader label="作者" column="author" sort={sort} onSort={onSort} className="w-[20%]">
-              <select
-                aria-label="筛选作者"
-                value={filters.author}
-                onChange={(event) =>
-                  onFilterChange({ ...filters, author: event.target.value })
-                }
-                className={FILTER_CLASS}
+          <div className="flex items-center justify-between px-3 py-2 text-[11px] text-ink-soft">
+            <span>匹配 {visibleAuthors.length} 位作者</span>
+            <div className="flex items-center gap-0.5 rounded-full bg-paper-deep p-0.5">
+              {(
+                [
+                  ["count", "作品数"],
+                  ["name", "名称"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setSortBy(value)}
+                  aria-pressed={sortBy === value}
+                  className={`rounded-full px-2 py-0.5 text-[10.5px] transition ${
+                    sortBy === value
+                      ? "bg-white text-ink shadow-sm dark:bg-white/10"
+                      : "text-ink-soft hover:text-ink"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <ul role="listbox" aria-label="作者" className="max-h-[320px] overflow-auto p-1.5 pt-0">
+            <li>
+              <button
+                type="button"
+                role="option"
+                aria-selected={selected === ALL_FILTER}
+                onClick={() => pick(ALL_FILTER)}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                  selected === ALL_FILTER
+                    ? "bg-seal/15 text-seal"
+                    : "text-ink hover:bg-ink/5"
+                }`}
               >
-                <option value={ALL_FILTER}>全部作者</option>
-                {authors.map((author) => (
-                  <option key={author.value} value={author.value}>
-                    {author.label} ({author.count})
-                  </option>
-                ))}
-              </select>
-            </SortHeader>
-            <PlainHeader label="标签" className="w-[19%]">
-              <select
-                aria-label="筛选标签"
-                value={filters.tag}
-                onChange={(event) => onFilterChange({ ...filters, tag: event.target.value })}
-                className={FILTER_CLASS}
-              >
-                <option value={ALL_FILTER}>全部标签</option>
-                {tags.map((tag) => (
-                  <option key={tag.value} value={tag.value}>
-                    {tag.label} ({tag.count})
-                  </option>
-                ))}
-              </select>
-            </PlainHeader>
-            <SortHeader
-              label="评分"
-              column="rating"
-              sort={sort}
-              onSort={onSort}
-              className="w-[13%]"
-            >
-              <select
-                aria-label="筛选评分"
-                value={filters.rating}
-                onChange={(event) =>
-                  onFilterChange({
-                    ...filters,
-                    rating: parseRatingFilter(event.target.value),
-                  })
-                }
-                className={FILTER_CLASS}
-              >
-                {RATING_FILTERS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </SortHeader>
-            <SortHeader label="页数" column="pageCount" sort={sort} onSort={onSort} />
-            <SortHeader label="收录日期" column="addedAt" sort={sort} onSort={onSort} />
-            <SortHeader label="大小" column="size" sort={sort} onSort={onSort} />
-          </tr>
-        </thead>
-        <tbody>
-          {books.length === 0 ? (
-            <tr className="border-t border-ink/10 dark:border-white/10">
-              <td colSpan={7} className="px-4 py-14 text-center">
-                <p className="text-sm text-ink-soft">没有符合条件的漫画</p>
+                <span>全部作者</span>
+                <span className="text-[11px] tabular-nums text-ink-soft">{total}</span>
+              </button>
+            </li>
+            {visibleAuthors.map((author) => (
+              <li key={author.value}>
                 <button
                   type="button"
-                  onClick={onClearFilters}
-                  className="mt-4 rounded-full border border-ink/20 px-4 py-1.5 text-sm transition hover:bg-ink/5"
+                  role="option"
+                  aria-selected={selected === author.value}
+                  onClick={() => pick(author.value)}
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                    selected === author.value
+                      ? "bg-seal/15 text-seal"
+                      : "text-ink hover:bg-ink/5"
+                  }`}
                 >
-                  清除筛选
+                  <span className="truncate">{author.label}</span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">
+                    {author.count}
+                  </span>
                 </button>
-              </td>
-            </tr>
-          ) : (
-            books.map((book) => <BookRow key={book.id} book={book} />)
-          )}
-        </tbody>
-      </table>
+              </li>
+            ))}
+            {visibleAuthors.length === 0 && (
+              <li className="px-3 py-6 text-center text-[12px] text-ink-soft">
+                没有匹配的作者
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
@@ -327,9 +513,69 @@ function parseRatingFilter(value: string): RatingFilter {
     : "all"
 }
 
+function parseSortValue(value: string): BookSort {
+  const [key, direction] = value.split(":")
+  const keys: SortKey[] = ["title", "author", "rating", "pageCount", "addedAt", "size"]
+  if (!keys.includes(key as SortKey)) return DEFAULT_BOOK_SORT
+  return { key: key as SortKey, direction: direction === "asc" ? "asc" : "desc" }
+}
+
 function ariaSort(column: SortKey, sort: BookSort): "ascending" | "descending" | "none" {
   if (sort.key !== column) return "none"
   return sort.direction === "asc" ? "ascending" : "descending"
+}
+
+function BookTable({
+  books,
+  sort,
+  onSort,
+}: {
+  books: Book[]
+  sort: BookSort
+  onSort: (key: SortKey) => void
+}) {
+  return (
+    <div className="overflow-x-auto rounded-[14px] border border-ink/10 bg-paper-deep/70">
+      <table
+        className="w-full min-w-[620px] border-collapse text-left text-sm"
+        aria-label="全部漫画列表"
+      >
+        <thead className="text-[11px] uppercase tracking-wide text-ink-soft">
+          <tr>
+            <SortHeader label="作品" column="title" sort={sort} onSort={onSort} className="w-[38%]" />
+            <SortHeader label="作者" column="author" sort={sort} onSort={onSort} />
+            <SortHeader label="评分" column="rating" sort={sort} onSort={onSort} />
+            <SortHeader
+              label="页数"
+              column="pageCount"
+              sort={sort}
+              onSort={onSort}
+              className="hidden sm:table-cell"
+            />
+            <SortHeader
+              label="收录日期"
+              column="addedAt"
+              sort={sort}
+              onSort={onSort}
+              className="hidden sm:table-cell"
+            />
+            <SortHeader
+              label="大小"
+              column="size"
+              sort={sort}
+              onSort={onSort}
+              className="hidden sm:table-cell"
+            />
+          </tr>
+        </thead>
+        <tbody>
+          {books.map((book) => (
+            <BookRow key={book.id} book={book} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 function SortHeader({
@@ -338,130 +584,79 @@ function SortHeader({
   sort,
   onSort,
   className = "",
-  children,
 }: {
   label: string
   column: SortKey
   sort: BookSort
   onSort: (key: SortKey) => void
   className?: string
-  children?: ReactNode
 }) {
+  const active = sort.key === column
   return (
     <th
       scope="col"
       aria-sort={ariaSort(column, sort)}
       className={`px-3 py-2.5 font-medium ${className}`}
     >
-      <div className="flex items-center gap-1.5">
-        <SortButton label={label} column={column} sort={sort} onSort={onSort} />
-        {children}
-      </div>
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        aria-label={`按${label}排序`}
+        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm py-0.5 transition hover:text-ink focus:outline-none focus-visible:ring-1 focus-visible:ring-seal/50 ${
+          active ? "text-ink" : ""
+        }`}
+      >
+        {label}
+        <span aria-hidden="true" className="text-[9px] text-ink-soft/60">
+          {active ? (sort.direction === "asc" ? "▲" : "▼") : "↕"}
+        </span>
+      </button>
     </th>
-  )
-}
-
-function PlainHeader({
-  label,
-  className = "",
-  children,
-}: {
-  label: string
-  className?: string
-  children?: ReactNode
-}) {
-  return (
-    <th scope="col" className={`px-3 py-2.5 font-medium ${className}`}>
-      <div className="flex items-center gap-1.5">
-        <span>{label}</span>
-        {children}
-      </div>
-    </th>
-  )
-}
-
-function SortButton({
-  label,
-  column,
-  sort,
-  onSort,
-}: {
-  label: string
-  column: SortKey
-  sort: BookSort
-  onSort: (key: SortKey) => void
-}) {
-  const active = sort.key === column
-  return (
-    <button
-      type="button"
-      onClick={() => onSort(column)}
-      aria-label={`按${label}排序`}
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm py-0.5 transition hover:text-ink focus:outline-none focus-visible:ring-1 focus-visible:ring-ink/40"
-    >
-      {label}
-      <span aria-hidden="true" className="text-[9px] text-ink-soft/70">
-        {active ? (sort.direction === "asc" ? "▲" : "▼") : "↕"}
-      </span>
-    </button>
   )
 }
 
 function BookRow({ book }: { book: Book }) {
   const label = book.title || book.filename || "未命名"
   return (
-    <tr className="border-t border-ink/10 transition hover:bg-ink/5 dark:border-white/10">
-      <th scope="row" className="max-w-0 px-3 py-2.5 text-left font-medium">
+    <tr className="border-t border-ink/10 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04]">
+      <th scope="row" className="max-w-0 px-3 py-2.5 text-left font-normal">
         <Link
           to={`/books/${book.id}`}
           title={`${label} · ${book.filename}`}
-          className="block truncate font-medium hover:underline"
+          className="flex items-center gap-2.5"
         >
-          {book.title || "未命名"}
+          <span className="relative block h-12 w-[34px] shrink-0 overflow-hidden rounded bg-paper ring-1 ring-ink/10">
+            <img
+              src={coverUrl(book.id, 160, book.mtime)}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = "none"
+              }}
+            />
+          </span>
+          <span className="min-w-0 truncate font-medium text-ink">{label}</span>
         </Link>
       </th>
       <td className="px-3 py-2.5 text-ink-soft">
         <span className="block max-w-[10rem] truncate">{book.author || "未知作者"}</span>
       </td>
-      <td className="px-3 py-2.5">
-        <div
-          className="flex max-w-[15rem] flex-wrap items-center gap-1"
-          title={book.tags.length > 0 ? book.tags.join("、") : "暂无标签"}
-        >
-          {book.tags.length === 0 ? (
-            <span className="text-ink-soft/60">—</span>
-          ) : (
-            <>
-              {book.tags.slice(0, 3).map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full bg-ink/5 px-2 py-0.5 text-[10px] text-ink-soft ring-1 ring-ink/10"
-                >
-                  {tag}
-                </span>
-              ))}
-              {book.tags.length > 3 && (
-                <span className="text-[10px] text-ink-soft/70">+{book.tags.length - 3}</span>
-              )}
-            </>
-          )}
-        </div>
-      </td>
       <td className="whitespace-nowrap px-3 py-2.5">
         <div className="flex items-center gap-1.5">
           <RatingStars rating={book.rating} />
-          <span className="text-xs tabular-nums text-ink-soft">
+          <span className="text-[11px] tabular-nums text-ink-soft">
             {book.rating > 0 ? book.rating : "—"}
           </span>
         </div>
       </td>
-      <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-soft">
+      <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-soft sm:table-cell">
         {book.pageCount} 页
       </td>
-      <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-soft">
+      <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-soft sm:table-cell">
         {formatDate(book.addedAt)}
       </td>
-      <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-soft">
+      <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-soft sm:table-cell">
         {formatBytes(book.size)}
       </td>
     </tr>
@@ -470,12 +665,12 @@ function BookRow({ book }: { book: Book }) {
 
 function GridSkeleton() {
   return (
-    <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
       {Array.from({ length: GRID_SKELETON_COUNT }, (_, index) => (
-        <div key={index} className="space-y-2">
-          <div className="aspect-[3/4] animate-pulse rounded-xl bg-paper-deep/70" />
-          <div className="h-3 w-4/5 animate-pulse rounded bg-paper-deep/70" />
-          <div className="h-3 w-1/2 animate-pulse rounded bg-paper-deep/50" />
+        <div key={index} className="space-y-2.5">
+          <div className="aspect-[3/4.2] animate-pulse rounded-[10px] bg-paper-deep" />
+          <div className="h-3 w-4/5 animate-pulse rounded bg-paper-deep" />
+          <div className="h-2.5 w-1/2 animate-pulse rounded bg-paper-deep/70" />
         </div>
       ))}
     </div>
@@ -484,22 +679,22 @@ function GridSkeleton() {
 
 function ListSkeleton() {
   return (
-    <div className="overflow-hidden rounded-xl border border-ink/10 bg-white/30 dark:border-white/10 dark:bg-white/5">
-      <div className="flex animate-pulse items-center gap-4 border-b border-ink/10 bg-paper-deep/40 px-3 py-2.5 dark:border-white/10">
-        <div className="h-3 w-24 rounded bg-paper-deep/70" />
-        <div className="h-3 w-20 rounded bg-paper-deep/60" />
-        <div className="h-3 w-20 rounded bg-paper-deep/60" />
-        <div className="h-3 w-16 rounded bg-paper-deep/50" />
+    <div className="overflow-hidden rounded-[14px] border border-ink/10 bg-paper-deep/70">
+      <div className="flex animate-pulse items-center gap-4 border-b border-ink/10 px-3 py-3">
+        <div className="h-3 w-24 rounded bg-paper-deep" />
+        <div className="h-3 w-20 rounded bg-paper-deep/80" />
+        <div className="h-3 w-20 rounded bg-paper-deep/80" />
+        <div className="h-3 w-16 rounded bg-paper-deep/60" />
       </div>
       {Array.from({ length: LIST_SKELETON_COUNT }, (_, index) => (
         <div
           key={index}
-          className="flex animate-pulse items-center gap-4 border-b border-ink/10 px-3 py-3 last:border-0 dark:border-white/10"
+          className="flex animate-pulse items-center gap-4 border-b border-ink/10 px-3 py-3 last:border-0"
         >
-          <div className="h-3.5 w-1/4 rounded bg-paper-deep/70" />
-          <div className="h-3 w-1/6 rounded bg-paper-deep/50" />
-          <div className="h-3 w-1/5 rounded bg-paper-deep/40" />
-          <div className="h-3 w-16 rounded bg-paper-deep/40" />
+          <div className="h-12 w-[34px] rounded bg-paper-deep" />
+          <div className="h-3.5 w-1/4 rounded bg-paper-deep/80" />
+          <div className="h-3 w-1/6 rounded bg-paper-deep/60" />
+          <div className="h-3 w-1/5 rounded bg-paper-deep/50" />
         </div>
       ))}
     </div>

@@ -286,7 +286,7 @@ export default function BookDetail() {
       invalidateBookLists()
       void queryClient.invalidateQueries({ queryKey: ["trash"] })
       setTrashOpen(false)
-      navigate("/books")
+      navigate("/")
     } catch (error) {
       setTrashError(messageOf(error))
     }
@@ -332,7 +332,7 @@ export default function BookDetail() {
 
   return (
     <div className="space-y-8">
-      <Link to="/books" className="text-sm text-ink-soft transition hover:text-ink">
+      <Link to="/" className="text-sm text-ink-soft transition hover:text-ink">
         ← 全部漫画
       </Link>
 
@@ -363,7 +363,7 @@ export default function BookDetail() {
           <div className="grid gap-2">
             <Link
               to={readTarget}
-              className="rounded-lg bg-ink px-4 py-2.5 text-center text-sm font-medium text-paper transition hover:opacity-85"
+              className="rounded-lg bg-seal px-4 py-2.5 text-center text-sm font-medium text-[#12110f] shadow-[0_6px_18px_-10px_rgba(217,155,82,0.8)] transition hover:opacity-90"
             >
               {primaryLabel}
             </Link>
@@ -552,7 +552,7 @@ export default function BookDetail() {
                 <button
                   type="submit"
                   disabled={metadataMutation.isPending}
-                  className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper transition hover:opacity-85 disabled:opacity-50"
+                  className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
                 >
                   {metadataMutation.isPending ? "保存中…" : "保存"}
                 </button>
@@ -595,7 +595,7 @@ export default function BookDetail() {
                   title={`每行 ${cols} 张`}
                   className={`rounded-full px-2.5 py-1 text-xs tabular-nums transition ${
                     thumbCols === cols
-                      ? "bg-ink text-paper"
+                      ? "bg-white text-ink shadow-sm dark:bg-white/10"
                       : "text-ink-soft hover:bg-ink/5 hover:text-ink"
                   }`}
                 >
@@ -918,8 +918,8 @@ function DetailError({ message }: { message: string }) {
     <div className="rounded-2xl border border-ink/15 bg-paper-deep/40 px-6 py-20 text-center">
       <p className="font-serif text-xl">{message}</p>
       <Link
-        to="/books"
-        className="mt-6 inline-block rounded-full bg-ink px-5 py-2 text-sm text-paper transition hover:opacity-85"
+        to="/"
+        className="mt-6 inline-block rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90"
       >
         回到全部漫画
       </Link>

@@ -8,9 +8,11 @@ import {
   filterAndSortBooks,
   filterBooks,
   hasActiveFilters,
+  matchesBookQuery,
   nextSort,
   sortBooks,
   tagOptions,
+  topAuthorOptions,
 } from "./bookTable"
 
 function book(overrides: Partial<Book>): Book {
@@ -170,6 +172,25 @@ describe("header helpers", () => {
     expect(tags).toHaveLength(4)
     expect(tags.find((tag) => tag.value === "科幻")?.count).toBe(2)
     expect(tags.find((tag) => tag.value === "短篇")?.count).toBe(1)
+  })
+
+  it("returns the busiest authors first for quick chips", () => {
+    expect(topAuthorOptions(books, 1)).toEqual([
+      { value: "六角康", label: "六角康", count: 2 },
+    ])
+    expect(topAuthorOptions(books).map((author) => author.value)).toEqual([
+      "六角康",
+      "空山",
+    ])
+  })
+
+  it("matches search in title, filename, author, and tags", () => {
+    expect(matchesBookQuery(books[0], "同名")).toBe(true)
+    expect(matchesBookQuery(books[0], "六角")).toBe(true)
+    expect(matchesBookQuery(books[0], "机甲")).toBe(true)
+    expect(matchesBookQuery({ ...books[0], filename: "AnotherVol.zip" }, "another")).toBe(true)
+    expect(matchesBookQuery(books[0], "空山")).toBe(false)
+    expect(matchesBookQuery(books[0], "  ")).toBe(true)
   })
 
   it("labels unknown authors", () => {

@@ -6,24 +6,28 @@ export function RatingStars({ rating }: { rating: number }) {
   const value = Math.max(0, Math.min(5, Math.round(rating)))
   return (
     <span
-      className="whitespace-nowrap text-[10px] tracking-[0.1em] text-amber-700/80 sm:text-xs dark:text-amber-400/80"
+      className="whitespace-nowrap text-[11px] tracking-[0.08em] text-[#D4882A] dark:text-[#E0A458]"
       aria-label={`评分 ${value} 星`}
       title={`评分 ${value} 星`}
     >
       {"★".repeat(value)}
-      <span className="text-ink-soft/30">{"★".repeat(5 - value)}</span>
+      <span className="text-ink/15">{"★".repeat(5 - value)}</span>
     </span>
   )
 }
 
-export default function BookCard({ book }: { book: Book }) {
+export default function BookCard({ book, index }: { book: Book; index?: number }) {
   const label = book.title || book.filename
   const { from, to } = gradientFor(label)
 
   return (
-    <Link to={`/books/${book.id}`} className="group block" aria-label={`查看 ${label}`}>
+    <Link
+      to={`/books/${book.id}`}
+      className="group block min-w-0 outline-none"
+      aria-label={`查看 ${label}`}
+    >
       <div
-        className="relative aspect-[3/4] overflow-hidden rounded-xl shadow-sm ring-1 ring-ink/10 transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
+        className="relative aspect-[3/4.2] overflow-hidden rounded-[10px] bg-paper-deep shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-ink/10 transition duration-300 ease-out group-hover:-translate-y-[5px] group-hover:shadow-[0_18px_32px_-16px_rgba(0,0,0,0.35)] group-focus-visible:ring-2 group-focus-visible:ring-seal"
         style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
       >
         <span className="absolute inset-0 flex items-center justify-center font-serif text-4xl text-white/85 drop-shadow-sm">
@@ -33,23 +37,39 @@ export default function BookCard({ book }: { book: Book }) {
           src={coverUrl(book.id, 480, book.mtime)}
           alt=""
           loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.035]"
           onError={(event) => {
             event.currentTarget.style.display = "none"
           }}
         />
-        <span className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/25 to-transparent" />
-        <span className="absolute inset-x-0 bottom-0 flex translate-y-1 items-center justify-center bg-black/45 py-1.5 text-xs text-white/90 opacity-0 backdrop-blur-sm transition group-hover:translate-y-0 group-hover:opacity-100">
-          查看详情
+
+        {index !== undefined && (
+          <span className="absolute left-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white/85 backdrop-blur-sm">
+            {String(index).padStart(2, "0")}
+          </span>
+        )}
+        <span className="absolute right-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] tabular-nums text-white/85 backdrop-blur-sm">
+          {book.pageCount} 页
+        </span>
+
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/65 via-black/10 to-transparent opacity-0 transition duration-300 group-hover:opacity-100" />
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1.5 justify-center pb-3 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+          <span className="rounded-full bg-seal px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-[#12110f] shadow-lg">
+            开始阅读
+          </span>
         </span>
       </div>
 
-      <h3 className="mt-2 line-clamp-2 text-sm font-medium leading-snug" title={book.title}>
+      <h3
+        className="mt-2.5 line-clamp-2 text-[14px] font-medium leading-snug text-ink"
+        title={book.title}
+      >
         {book.title || "未命名"}
       </h3>
-      <p className="mt-0.5 truncate text-xs text-ink-soft">{book.author || "未知作者"}</p>
-      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-soft">
-        <span className="whitespace-nowrap">{book.pageCount} 页</span>
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate text-[12px] text-ink-soft">
+          {book.author || "未知作者"}
+        </p>
         <RatingStars rating={book.rating} />
       </div>
     </Link>
