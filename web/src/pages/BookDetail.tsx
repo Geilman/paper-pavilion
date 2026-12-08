@@ -28,7 +28,7 @@ import {
   saveThumbCols,
   type ThumbCols,
 } from "../lib/prefs"
-import { formatBytes, formatDate, gradientFor, initialOf } from "../lib/utils"
+import { formatBytes, formatDate, initialOf } from "../lib/utils"
 import {
   pageBaseName,
   validateBookFilename,
@@ -150,7 +150,14 @@ export default function BookDetail() {
   const [bookRenameError, setBookRenameError] = useState<string | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
   const [trashError, setTrashError] = useState<string | null>(null)
+  const [coverLoaded, setCoverLoaded] = useState(false)
+  const [coverFailed, setCoverFailed] = useState(false)
   const gridRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    setCoverLoaded(false)
+    setCoverFailed(false)
+  }, [bookId])
 
   const book = bookQuery.data
   const pages = pagesQuery.data ?? []
@@ -311,7 +318,7 @@ export default function BookDetail() {
     : progress
       ? `继续阅读 · 第 ${progress.page + 1} 页`
       : "开始阅读"
-  const { from, to } = gradientFor(title)
+  const coverVisible = coverLoaded && !coverFailed
 
   const goToThumbPage = (next: number) => {
     setThumbPage(Math.max(0, Math.min(chunkCount - 1, next)))
@@ -332,20 +339,26 @@ export default function BookDetail() {
       <section className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="space-y-3">
           <div
-            className="relative aspect-[3/4] overflow-hidden rounded-xl shadow-lg ring-1 ring-ink/10"
-            style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+            className={`relative aspect-[3/4] overflow-hidden rounded-xl shadow-lg ring-1 ring-ink/10 ${
+              coverVisible ? "bg-transparent" : "bg-paper-deep/40"
+            }`}
           >
-            <span className="absolute inset-0 flex items-center justify-center font-serif text-6xl text-white/80">
-              {initialOf(title)}
-            </span>
-            <img
-              src={coverUrl(bookId, 480, book.mtime)}
-              alt={`${title} 封面`}
-              className="absolute inset-0 h-full w-full object-contain"
-              onError={(event) => {
-                event.currentTarget.style.display = "none"
-              }}
-            />
+            {!coverVisible && (
+              <span className="absolute inset-0 flex items-center justify-center font-serif text-6xl text-ink-soft/60">
+                {initialOf(title)}
+              </span>
+            )}
+            {!coverFailed && (
+              <img
+                src={coverUrl(bookId, 480, book.mtime)}
+                alt={`${title} 封面`}
+                className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${
+                  coverLoaded ? "opacity-100" : "opacity-0"
+                }`}
+                onLoad={() => setCoverLoaded(true)}
+                onError={() => setCoverFailed(true)}
+              />
+            )}
           </div>
           <div className="grid gap-2">
             <Link
@@ -795,7 +808,7 @@ function PageThumb({
   return (
     <div
       ref={rootRef}
-      className={`group relative rounded-lg bg-paper-deep/70 ring-1 transition ${
+      className={`group relative rounded-lg bg-transparent ring-1 transition ${
         active
           ? "ring-2 ring-amber-500"
           : "ring-ink/10 hover:-translate-y-0.5 hover:ring-ink/30"

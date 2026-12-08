@@ -19,9 +19,12 @@ function mobileClass({ isActive }: { isActive: boolean }) {
 export default function Layout() {
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <header className="sticky top-0 z-20 border-b border-ink/10 bg-paper/90 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-ink/10 bg-paper/65 backdrop-blur-2xl backdrop-saturate-150">
         <div className="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3">
-          <Link to="/" className="shrink-0 font-serif text-xl font-semibold tracking-[0.2em]">
+          <Link
+            to="/"
+            className="shrink-0 font-serif text-xl font-semibold tracking-[0.2em] text-ink"
+          >
             纸间阁
           </Link>
 
