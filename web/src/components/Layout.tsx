@@ -2,26 +2,29 @@ import { Link, NavLink, Outlet } from "react-router-dom"
 import ThemeToggle from "./ThemeToggle"
 
 const DESKTOP_LINK =
-  "rounded-full px-3 py-1.5 text-sm transition hover:bg-ink/5 hover:text-ink"
-const DESKTOP_LINK_ACTIVE = "bg-ink/10 font-medium text-ink"
+  "rounded-full px-3 py-1.5 text-sm text-ink transition hover:bg-ink/5 hover:text-ink"
+const DESKTOP_LINK_ACTIVE = "bg-ink/10 font-medium"
 
 function desktopClass({ isActive }: { isActive: boolean }) {
-  return isActive ? `${DESKTOP_LINK} ${DESKTOP_LINK_ACTIVE}` : `${DESKTOP_LINK} text-ink-soft`
+  return isActive ? `${DESKTOP_LINK} ${DESKTOP_LINK_ACTIVE}` : DESKTOP_LINK
 }
 
-const MOBILE_LINK = "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs transition"
-const MOBILE_LINK_ACTIVE = "font-medium text-ink"
+const MOBILE_LINK = "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs text-ink transition"
+const MOBILE_LINK_ACTIVE = "font-medium"
 
 function mobileClass({ isActive }: { isActive: boolean }) {
-  return isActive ? `${MOBILE_LINK} ${MOBILE_LINK_ACTIVE}` : `${MOBILE_LINK} text-ink-soft`
+  return isActive ? `${MOBILE_LINK} ${MOBILE_LINK_ACTIVE}` : MOBILE_LINK
 }
 
 export default function Layout() {
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <header className="sticky top-0 z-20 border-b border-ink/10 bg-paper/90 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-ink/10 bg-paper/65 backdrop-blur-2xl backdrop-saturate-150">
         <div className="mx-auto flex max-w-6xl items-center gap-5 px-4 py-3">
-          <Link to="/" className="shrink-0 font-serif text-xl font-semibold tracking-[0.2em]">
+          <Link
+            to="/"
+            className="shrink-0 font-serif text-xl font-semibold tracking-[0.2em] text-ink"
+          >
             纸间阁
           </Link>
 
