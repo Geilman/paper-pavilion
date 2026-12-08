@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"paper-pavilion/internal/archive"
 	"paper-pavilion/internal/config"
 	"paper-pavilion/internal/httpapi"
 	"paper-pavilion/internal/library"
@@ -39,6 +40,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("无法读取 library.yaml: %v", err)
 	}
+	if removed, err := archive.CleanupTemps(cfg.LibraryDir); err != nil {
+		log.Printf("清理临时文件失败: %v", err)
+	} else if removed > 0 {
+		log.Printf("已清理 %d 个未完成的压缩包临时文件", removed)
+	}
 	sc := scanner.New(st, cfg.LibraryDir)
 	th, err := thumbs.New(filepath.Join(cfg.DataDir, "thumbs"))
 	if err != nil {
@@ -60,7 +66,7 @@ func main() {
 	}
 
 	log.Printf("纸间阁监听 :%s，漫画目录 %s，数据目录 %s", cfg.Port, cfg.LibraryDir, cfg.DataDir)
-	log.Printf("警告：M1 尚未实现认证，请勿将服务暴露到公网")
+	log.Printf("警告：尚未实现认证，请勿将服务暴露到公网")
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

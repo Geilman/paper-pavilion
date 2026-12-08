@@ -17,6 +17,12 @@ CREATE TABLE IF NOT EXISTS books (
 CREATE INDEX IF NOT EXISTS idx_books_missing ON books(missing);
 CREATE INDEX IF NOT EXISTS idx_books_deleted ON books(deleted_at);
 
+CREATE TABLE IF NOT EXISTS trash (
+    book_id      INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    trashed_name TEXT    NOT NULL,
+    deleted_at   INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS progress (
     book_id    INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
     page       INTEGER NOT NULL,

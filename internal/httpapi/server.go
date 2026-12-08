@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"paper-pavilion/internal/booklock"
 	"paper-pavilion/internal/config"
 	"paper-pavilion/internal/library"
 	"paper-pavilion/internal/scanner"
@@ -23,10 +24,14 @@ type Deps struct {
 	Library *library.Library
 	Scanner *scanner.Scanner
 	Thumbs  *thumbs.Cache
+	Locks   *booklock.Keyed
 }
 
 // New builds the HTTP handler for the service.
 func New(d Deps) http.Handler {
+	if d.Locks == nil {
+		d.Locks = booklock.New()
+	}
 	r := chi.NewRouter()
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -37,7 +42,11 @@ func New(d Deps) http.Handler {
 		api.Get("/books", d.listBooks)
 		api.Get("/books/{id}", d.getBook)
 		api.Patch("/books/{id}/metadata", d.updateBookMetadata)
+		api.Post("/books/{id}/rename", d.renameBook)
+		api.Delete("/books/{id}", d.trashBook)
 		api.Get("/books/{id}/pages", d.listPages)
+		api.Patch("/books/{id}/pages/{index}", d.renamePage)
+		api.Delete("/books/{id}/pages/{index}", d.deletePage)
 		api.Get("/books/{id}/pages/{index}/image", d.pageImage)
 		api.Get("/books/{id}/cover", d.coverImage)
 		api.Get("/books/{id}/download", d.downloadBook)
@@ -51,6 +60,9 @@ func New(d Deps) http.Handler {
 		api.Get("/authors", d.listAuthors)
 		api.Get("/history", d.listHistory)
 		api.Get("/continue", d.listContinue)
+		api.Get("/trash", d.listTrash)
+		api.Post("/trash/{id}/restore", d.restoreTrash)
+		api.Delete("/trash/{id}", d.deleteTrash)
 		api.Post("/scan", d.startScan)
 		api.Get("/scan/status", d.scanStatus)
 		api.NotFound(func(w http.ResponseWriter, _ *http.Request) {

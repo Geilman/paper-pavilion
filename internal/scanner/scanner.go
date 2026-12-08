@@ -126,7 +126,7 @@ func (s *Scanner) scan(ctx context.Context) (Result, error) {
 
 		existing, err := s.st.GetBookByFilename(ctx, name)
 		switch {
-		case err == nil && existing.Size == size && existing.Mtime == mtime &&
+		case err == nil && existing.DeletedAt == nil && existing.Size == size && existing.Mtime == mtime &&
 			existing.ParseVersion == library.ParseVersion && !existing.Missing:
 			continue
 		case err != nil && !errors.Is(err, store.ErrNotFound):

@@ -97,6 +97,51 @@ func TestUpdateBookWritesAtomicallyAndReloads(t *testing.T) {
 	}
 }
 
+func TestRenameBookMovesMetadata(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	writeLibraryYAML(t, path, `
+version: 1
+books:
+  "A.zip":
+    title: 原标题
+    tags: [标签]
+`)
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.RenameBook("A.zip", "B.zip"); err != nil {
+		t.Fatal(err)
+	}
+	snap := lib.Snapshot()
+	if _, ok := snap.Books["A.zip"]; ok {
+		t.Fatal("old metadata key still present")
+	}
+	if got := snap.Books["B.zip"]; got.Title != "原标题" || len(got.Tags) != 1 {
+		t.Fatalf("renamed metadata = %+v", got)
+	}
+	if err := lib.RenameBook("B.zip", "B.zip"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRenameBookRejectsExistingMetadata(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	writeLibraryYAML(t, path, `
+version: 1
+books:
+  "A.zip": {title: A}
+  "B.zip": {title: B}
+`)
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.RenameBook("A.zip", "B.zip"); !errors.Is(err, ErrMetadataExists) {
+		t.Fatalf("err = %v, want ErrMetadataExists", err)
+	}
+}
+
 func TestUnknownFieldsSurviveRewrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "library.yaml")
 	writeLibraryYAML(t, path, `

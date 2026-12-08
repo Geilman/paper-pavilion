@@ -60,3 +60,10 @@ type ContinueItem struct {
 	Book     Book     `json:"book"`
 	Progress Progress `json:"progress"`
 }
+
+// TrashItem is a soft-deleted book and the name of its file in the trash.
+type TrashItem struct {
+	Book        Book      `json:"book"`
+	TrashedName string    `json:"trashed_name"`
+	DeletedAt   time.Time `json:"deleted_at"`
+}

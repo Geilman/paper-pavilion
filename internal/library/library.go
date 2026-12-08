@@ -18,6 +18,10 @@ import (
 // ErrInvalidYAML is returned when library.yaml cannot be parsed.
 var ErrInvalidYAML = errors.New("library.yaml 格式错误")
 
+// ErrMetadataExists is returned when renaming a book would overwrite metadata
+// already stored under the destination filename.
+var ErrMetadataExists = errors.New("目标书名已有元数据")
+
 // BookMeta is the user-editable metadata for one archive.
 type BookMeta struct {
 	Title                 string         `yaml:"title,omitempty"`
@@ -135,6 +139,29 @@ func (l *Library) RemoveBook(filename string) (BookMeta, bool, error) {
 		return BookMeta{}, false, err
 	}
 	return meta, true, nil
+}
+
+// RenameBook moves one book's metadata to a new filename key without changing
+// the metadata itself.
+func (l *Library) RenameBook(oldName, newName string) error {
+	if oldName == newName {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return err
+	}
+	meta, ok := l.data.Books[oldName]
+	if !ok {
+		return nil
+	}
+	if _, exists := l.data.Books[newName]; exists {
+		return ErrMetadataExists
+	}
+	delete(l.data.Books, oldName)
+	l.data.Books[newName] = meta
+	return l.writeLocked()
 }
 
 // SetDefaultDirection sets the library-wide reading direction.

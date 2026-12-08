@@ -55,8 +55,11 @@ func scanBook(row scanner) (model.Book, error) {
 func (s *Store) UpsertBook(ctx context.Context, b model.Book) (model.Book, bool, error) {
 	now := time.Now().Unix()
 
-	var existingID int64
-	err := s.db.QueryRowContext(ctx, `SELECT id FROM books WHERE filename = ?`, b.Filename).Scan(&existingID)
+	var (
+		existingID int64
+		deletedAt  sql.NullInt64
+	)
+	err := s.db.QueryRowContext(ctx, `SELECT id, deleted_at FROM books WHERE filename = ?`, b.Filename).Scan(&existingID, &deletedAt)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		res, err := s.db.ExecContext(ctx, `
@@ -83,6 +86,9 @@ func (s *Store) UpsertBook(ctx context.Context, b model.Book) (model.Book, bool,
 		return model.Book{}, false, fmt.Errorf("lookup book %q: %w", b.Filename, err)
 
 	default:
+		if deletedAt.Valid {
+			return model.Book{}, false, fmt.Errorf("%w: 文件名在回收站中", ErrConflict)
+		}
 		_, err := s.db.ExecContext(ctx, `
 			UPDATE books SET size = ?, mtime = ?, page_count = ?, cover_entry = ?,
 				parsed_title = ?, parsed_author = ?, parse_version = ?, missing = 0,

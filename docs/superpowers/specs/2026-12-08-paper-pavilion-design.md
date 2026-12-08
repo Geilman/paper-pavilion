@@ -213,12 +213,8 @@ bookmarks(
 );
 
 trash(
-  id INTEGER PRIMARY KEY,
-  book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-  original_filename TEXT NOT NULL,
-  stored_filename TEXT NOT NULL,
-  metadata_json TEXT NOT NULL,
-  size INTEGER NOT NULL,
+  book_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+  trashed_name TEXT NOT NULL,
   deleted_at INTEGER NOT NULL
 );
 
@@ -271,7 +267,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 2. 获 per-book 写锁；读取源 ZIP。
 3. 在**同目录**创建临时文件，逐条目复制；删除时跳过目标条目，重命名时替换该条目的名字（保持顺序与其余条目元数据）。新名称禁止 `/`、`\`、空名，保留原扩展名（可改主名）。
 4. fsync、关闭、`os.Rename` 原子替换；更新 size/mtime/page_count。
-5. 更新进度：删当前页则停到同位置下一页；最后一页被删则回退一页。
+5. 按页名重映射进度与书签：改名后书签跟随页名；删当前页则停到同位置下一页，最后一页被删则回退一页；被删页上的书签一并删除。重名导致的页码交换在同一事务内先临时移到负页码再落位。
 6. 封面若被删/改名，重置封面候选并作废缩略图。
 7. 任一步失败：删除临时文件，原 ZIP 不动。启动时清理遗留临时文件。
 
@@ -283,10 +279,11 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 ### 7.7 整本删除与回收站
 
 - 把 ZIP 移到 `/library/.paper-pavilion/trash/<UTC 时间戳>-<原文件名>`（同文件系统原子 rename）。
-- 软删除：写 `books.deleted_at`，插入 `trash` 行（含 `book_id` 与 YAML 条目快照），从 `library.yaml` 移除该书条目。进度、书签、历史保留。
+- 软删除：写 `books.deleted_at`，插入 `trash` 行（`book_id`、移入回收站的实际文件名、删除时间）。`library.yaml` 条目**保留到永久删除**，恢复时无需快照。进度、书签、历史保留。
 - 书架、搜索、作者聚合过滤 `deleted_at IS NULL`；回收站列表显示原文件名、大小、删除时间。
-- 恢复：文件移回根目录并清 `deleted_at`，元数据写回 YAML。原名被占用时自动追加 ` (restored N)`，同步更新数据库文件名与 YAML 键；书 id 不变，进度与书签继续可用。
-- 永久删除：删文件、`trash` 行与 `books` 行，进度/书签级联清除。
+- 恢复：文件移回根目录并清 `deleted_at`；书 id、进度、书签与 YAML 元数据继续可用。原名被占用时返回 409，由用户先处理冲突，不自动改名。
+- 扫描时遇到与回收站条目同名的文件：拒绝 upsert 并计为扫描错误，避免新文件被隐藏或覆盖回收站记录。
+- 永久删除：删 `books` 行（级联进度/书签/`trash` 行）、移除 YAML 条目、删回收站文件。
 
 ### 7.8 元数据编辑
 

@@ -18,6 +18,10 @@ var schemaSQL string
 // ErrNotFound is returned when a requested row does not exist.
 var ErrNotFound = errors.New("记录不存在")
 
+// ErrConflict is returned when an operation would violate a uniqueness
+// constraint, such as renaming a book to an existing filename.
+var ErrConflict = errors.New("记录冲突")
+
 // Store owns the SQLite database.
 type Store struct {
 	db *sql.DB
