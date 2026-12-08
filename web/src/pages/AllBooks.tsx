@@ -25,9 +25,6 @@ const LIST_PAGE_SIZE = 50
 const GRID_SKELETON_COUNT = 12
 const LIST_SKELETON_COUNT = 8
 
-const SELECT_CLASS =
-  "h-9 cursor-pointer appearance-none rounded-full border border-ink/10 bg-paper py-0 pl-3 pr-7 text-[12.5px] text-ink-soft outline-none transition hover:border-ink/20 hover:text-ink focus:border-seal"
-
 const RATING_FILTERS: { value: RatingFilter; label: string }[] = [
   { value: "all", label: "全部评分" },
   { value: "unrated", label: "未评分" },
@@ -203,45 +200,43 @@ export default function AllBooks() {
           )}
 
           {tags.length > 0 && (
-            <Select
+            <Dropdown
               label="筛选标签"
               value={filters.tag}
+              active={filters.tag !== ALL_FILTER}
               onChange={(tag) => setFilters((current) => ({ ...current, tag }))}
-            >
-              <option value={ALL_FILTER}>全部标签</option>
-              {tags.map((tag) => (
-                <option key={tag.value} value={tag.value}>
-                  {tag.label}（{tag.count}）
-                </option>
-              ))}
-            </Select>
+              options={[
+                { value: ALL_FILTER, label: "全部标签", count: total },
+                ...tags.map((tag) => ({
+                  value: tag.value,
+                  label: tag.label,
+                  count: tag.count,
+                })),
+              ]}
+            />
           )}
 
-          <Select
+          <Dropdown
             label="筛选评分"
             value={String(filters.rating)}
+            active={filters.rating !== "all"}
+            align="right"
             onChange={(value) =>
               setFilters((current) => ({ ...current, rating: parseRatingFilter(value) }))
             }
-          >
-            {RATING_FILTERS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
+            options={RATING_FILTERS.map((option) => ({
+              value: String(option.value),
+              label: option.label,
+            }))}
+          />
 
-          <Select
+          <Dropdown
             label="排序方式"
             value={sortValue}
+            active={!sortIsDefault}
             onChange={(value) => setSort(parseSortValue(value))}
-          >
-            {sortOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
+            options={sortOptions}
+          />
 
           <button
             type="button"
@@ -446,37 +441,131 @@ function EmptyState({
   )
 }
 
-function Select({
+type DropdownOption = {
+  value: string
+  label: string
+  count?: number
+}
+
+function Dropdown({
   label,
   value,
+  active = false,
+  align = "left",
   onChange,
-  children,
+  options,
 }: {
   label: string
   value: string
+  active?: boolean
+  align?: "left" | "right"
   onChange: (value: string) => void
-  children: ReactNode
+  options: DropdownOption[]
 }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const selected = options.find((option) => option.value === value) ?? options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", onPointerDown)
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown)
+      document.removeEventListener("keydown", onKeyDown)
+    }
+  }, [open])
+
   return (
-    <div className="relative">
-      <select
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={SELECT_CLASS}
+        className={`inline-flex h-9 max-w-[10rem] items-center gap-2 rounded-full border px-3 text-[12.5px] transition ${
+          active
+            ? "border-seal/30 bg-seal/15 text-seal"
+            : "border-ink/10 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
+        }`}
       >
-        {children}
-      </select>
-      <svg
-        viewBox="0 0 24 24"
-        className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-ink-soft/60"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+        <span className="truncate">{selected?.label ?? label}</span>
+        {selected?.count !== undefined && (
+          <span className="rounded-full bg-ink/5 px-1.5 text-[10px] tabular-nums text-ink-soft">
+            {selected.count}
+          </span>
+        )}
+        <svg
+          viewBox="0 0 24 24"
+          className={`h-3 w-3 shrink-0 transition ${open ? "rotate-180" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          className={`absolute top-[calc(100%+8px)] z-40 min-w-[190px] max-w-[calc(100vw-44px)] overflow-hidden rounded-[14px] border border-ink/10 bg-paper shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          <ul role="listbox" aria-label={label} className="max-h-[320px] overflow-auto p-1.5">
+            {options.map((option) => {
+              const isSelected = option.value === value
+              return (
+                <li key={option.value}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      onChange(option.value)
+                      setOpen(false)
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                      isSelected ? "bg-seal/15 text-seal" : "text-ink hover:bg-ink/5"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="grid h-3.5 w-3.5 shrink-0 place-items-center">
+                        {isSelected && (
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="h-3.5 w-3.5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            aria-hidden="true"
+                          >
+                            <path d="m5 12 4 4L19 6" />
+                          </svg>
+                        )}
+                      </span>
+                      <span className="truncate">{option.label}</span>
+                    </span>
+                    {option.count !== undefined && (
+                      <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">
+                        {option.count}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
