@@ -15,9 +15,22 @@ import {
   type BookMetadataPatch,
   type ReadingDirection,
 } from "../api/client"
+import {
+  THUMB_COL_OPTIONS,
+  readThumbCols,
+  saveThumbCols,
+  type ThumbCols,
+} from "../lib/prefs"
 import { formatBytes, formatDate, gradientFor, initialOf } from "../lib/utils"
 
 const THUMBS_PER_PAGE = 48
+
+// Static class strings keep Tailwind's source scan happy.
+const THUMB_GRID: Record<ThumbCols, string> = {
+  6: "grid-cols-3 sm:grid-cols-6",
+  8: "grid-cols-3 sm:grid-cols-8",
+  10: "grid-cols-3 sm:grid-cols-10",
+}
 
 type EditForm = {
   title: string
@@ -70,6 +83,7 @@ export default function BookDetail() {
   })
 
   const [thumbPage, setThumbPage] = useState(0)
+  const [thumbCols, setThumbCols] = useState<ThumbCols>(readThumbCols)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<EditForm>({
     title: "",
@@ -166,6 +180,11 @@ export default function BookDetail() {
   const goToThumbPage = (next: number) => {
     setThumbPage(Math.max(0, Math.min(chunkCount - 1, next)))
     window.setTimeout(() => gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0)
+  }
+
+  const changeThumbCols = (next: ThumbCols) => {
+    setThumbCols(next)
+    saveThumbCols(next)
   }
 
   return (
@@ -388,7 +407,33 @@ export default function BookDetail() {
             </h2>
             <p className="mt-1 text-xs text-ink-soft">点任意一页，从该页开始阅读。</p>
           </div>
-          <span className="text-xs tabular-nums text-ink-soft">共 {book.pageCount} 页</span>
+          <div className="flex items-center gap-3">
+            {/* Narrow screens keep the 3-column grid: 6/8/10 columns would shrink
+                each thumbnail below a comfortable tap target, so hide the control. */}
+            <div
+              role="group"
+              aria-label="每行缩略图数量"
+              className="hidden items-center gap-0.5 rounded-full border border-ink/15 bg-paper-deep/40 p-0.5 sm:flex"
+            >
+              {THUMB_COL_OPTIONS.map((cols) => (
+                <button
+                  key={cols}
+                  type="button"
+                  onClick={() => changeThumbCols(cols)}
+                  aria-pressed={thumbCols === cols}
+                  title={`每行 ${cols} 张`}
+                  className={`rounded-full px-2.5 py-1 text-xs tabular-nums transition ${
+                    thumbCols === cols
+                      ? "bg-ink text-paper"
+                      : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                  }`}
+                >
+                  {cols}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs tabular-nums text-ink-soft">共 {book.pageCount} 页</span>
+          </div>
         </div>
 
         {pagesQuery.isError ? (
@@ -401,7 +446,7 @@ export default function BookDetail() {
           </p>
         ) : (
           <>
-            <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+            <div className={`mt-4 grid gap-2 sm:gap-3 ${THUMB_GRID[thumbCols]}`}>
               {visiblePages.map((item) => {
                 const active = item.index === currentPage
                 const hasBookmark = bookmarked.has(item.index)
