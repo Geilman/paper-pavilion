@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import {
@@ -21,7 +21,7 @@ import {
   type PagesWriteResult,
   type ReadingDirection,
 } from "../api/client"
-import { ConfirmDialog, TextFieldDialog } from "../components/Dialog"
+import { ConfirmDialog, Dialog, TextFieldDialog } from "../components/Dialog"
 import {
   THUMB_COL_OPTIONS,
   readThumbCols,
@@ -156,6 +156,7 @@ export default function BookDetail() {
   const [coverLoaded, setCoverLoaded] = useState(false)
   const [coverFailed, setCoverFailed] = useState(false)
   const gridRef = useRef<HTMLDivElement | null>(null)
+  const editFormId = useId()
 
   useEffect(() => {
     setCoverLoaded(false)
@@ -376,13 +377,6 @@ export default function BookDetail() {
                 从头阅读
               </Link>
             )}
-            <a
-              href={downloadUrl(bookId)}
-              download
-              className="rounded-lg border border-ink/15 px-4 py-2 text-center text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink"
-            >
-              下载原始文件
-            </a>
           </div>
         </div>
 
@@ -472,116 +466,23 @@ export default function BookDetail() {
             />
             <InfoRow label="文件更新" value={formatDate(book.mtime)} />
             <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
-            <InfoRow label="文件名" value={book.filename} mono />
+            <InfoRow
+              label="文件名"
+              value={
+                <a
+                  href={downloadUrl(bookId)}
+                  download
+                  title="下载原始文件"
+                  className="underline decoration-ink/25 underline-offset-2 transition hover:text-seal hover:decoration-seal/50"
+                >
+                  {book.filename}
+                </a>
+              }
+              mono
+            />
             {book.note && <InfoRow label="备注" value={book.note} />}
           </dl>
 
-          {editing && (
-            <form
-              className="mt-6 rounded-xl border border-ink/10 bg-paper-deep/40 p-4 sm:p-5"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void saveMetadata()
-              }}
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block text-sm">
-                  <span className="text-ink-soft">标题</span>
-                  <input
-                    value={form.title}
-                    onChange={(event) => setForm({ ...form, title: event.target.value })}
-                    placeholder={book.title || "留空则使用解析标题"}
-                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-ink-soft">作者</span>
-                  <input
-                    value={form.author}
-                    onChange={(event) => setForm({ ...form, author: event.target.value })}
-                    placeholder="留空则从文件名解析"
-                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-                  />
-                </label>
-                <label className="block text-sm sm:col-span-2">
-                  <span className="text-ink-soft">英文标题</span>
-                  <input
-                    value={form.englishTitle}
-                    onChange={(event) => setForm({ ...form, englishTitle: event.target.value })}
-                    placeholder="可选，例如：A Silent Voice"
-                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-                  />
-                </label>
-                <label className="block text-sm sm:col-span-2">
-                  <span className="text-ink-soft">标签</span>
-                  <input
-                    value={form.tags}
-                    onChange={(event) => setForm({ ...form, tags: event.target.value })}
-                    placeholder="用逗号分隔，例如：科幻, 冒险"
-                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-ink-soft">评分</span>
-                  <select
-                    value={form.rating}
-                    onChange={(event) => setForm({ ...form, rating: Number(event.target.value) })}
-                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-                  >
-                    <option value={0}>未评分</option>
-                    {[1, 2, 3, 4, 5].map((value) => (
-                      <option key={value} value={value}>
-                        {"★".repeat(value)} {value} 星
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-sm">
-                  <span className="text-ink-soft">阅读方向</span>
-                  <select
-                    value={form.direction}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        direction: event.target.value as ReadingDirection | "",
-                      })
-                    }
-                    className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-                  >
-                    <option value="">跟随书库默认</option>
-                    <option value="rtl">从右向左</option>
-                    <option value="ltr">从左向右</option>
-                  </select>
-                </label>
-                <label className="block text-sm sm:col-span-2">
-                  <span className="text-ink-soft">备注</span>
-                  <textarea
-                    value={form.note}
-                    onChange={(event) => setForm({ ...form, note: event.target.value })}
-                    rows={2}
-                    className="mt-1 w-full resize-y rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-                  />
-                </label>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={metadataMutation.isPending}
-                  className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
-                >
-                  {metadataMutation.isPending ? "保存中…" : "保存"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditing(false)}
-                  className="rounded-lg border border-ink/15 px-4 py-2 text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink"
-                >
-                  取消
-                </button>
-                {formError && <span className="text-xs text-seal">{formError}</span>}
-              </div>
-            </form>
-          )}
         </div>
       </section>
 
@@ -679,6 +580,129 @@ export default function BookDetail() {
           </>
         )}
       </section>
+
+      {editing && (
+        <Dialog
+          title="编辑信息"
+          onClose={() => setEditing(false)}
+          dismissable={!metadataMutation.isPending}
+          wide
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                disabled={metadataMutation.isPending}
+                className="rounded-lg border border-ink/15 px-4 py-2 text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                form={editFormId}
+                disabled={metadataMutation.isPending}
+                className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
+              >
+                {metadataMutation.isPending ? "保存中…" : "保存"}
+              </button>
+            </>
+          }
+        >
+          <form
+            id={editFormId}
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void saveMetadata()
+            }}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="text-ink-soft">标题</span>
+                <input
+                  value={form.title}
+                  onChange={(event) => setForm({ ...form, title: event.target.value })}
+                  placeholder={book.title || "留空则使用解析标题"}
+                  className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-ink-soft">作者</span>
+                <input
+                  value={form.author}
+                  onChange={(event) => setForm({ ...form, author: event.target.value })}
+                  placeholder="留空则从文件名解析"
+                  className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                />
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="text-ink-soft">英文标题</span>
+                <input
+                  value={form.englishTitle}
+                  onChange={(event) => setForm({ ...form, englishTitle: event.target.value })}
+                  placeholder="可选，例如：A Silent Voice"
+                  className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                />
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="text-ink-soft">标签</span>
+                <input
+                  value={form.tags}
+                  onChange={(event) => setForm({ ...form, tags: event.target.value })}
+                  placeholder="用逗号分隔，例如：科幻, 冒险"
+                  className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-ink-soft">评分</span>
+                <select
+                  value={form.rating}
+                  onChange={(event) => setForm({ ...form, rating: Number(event.target.value) })}
+                  className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                >
+                  <option value={0}>未评分</option>
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <option key={value} value={value}>
+                      {"★".repeat(value)} {value} 星
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="text-ink-soft">阅读方向</span>
+                <select
+                  value={form.direction}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      direction: event.target.value as ReadingDirection | "",
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                >
+                  <option value="">跟随书库默认</option>
+                  <option value="rtl">从右向左</option>
+                  <option value="ltr">从左向右</option>
+                </select>
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="text-ink-soft">备注</span>
+                <textarea
+                  value={form.note}
+                  onChange={(event) => setForm({ ...form, note: event.target.value })}
+                  rows={2}
+                  className="mt-1 w-full resize-y rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+                />
+              </label>
+            </div>
+            {formError && (
+              <p role="alert" className="rounded-lg bg-seal/10 px-3 py-2 text-xs text-seal">
+                {formError}
+              </p>
+            )}
+          </form>
+        </Dialog>
+      )}
 
       {pageRenameTarget && (
         <TextFieldDialog
@@ -903,7 +927,7 @@ function PageThumb({
   )
 }
 
-function InfoRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+function InfoRow({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-4 border-b border-ink/10 py-1.5 sm:justify-start">
       <dt className="w-20 shrink-0 text-ink-soft">{label}</dt>

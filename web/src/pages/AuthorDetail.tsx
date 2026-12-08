@@ -77,8 +77,8 @@ export default function AuthorDetail() {
         <h2 className="mb-4 font-serif text-xl font-semibold">全部作品</h2>
         {author.books.length > 0 ? (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {author.books.map((book, index) => (
-              <BookCard key={book.id} book={book} index={index + 1} />
+            {author.books.map((book) => (
+              <BookCard key={book.id} book={book} />
             ))}
           </div>
         ) : (
