@@ -96,11 +96,9 @@ function AuthorGroupRow({
   const preference = PREFERENCE[group.preference]
   const contentId = `author-group-${index}`
   const headerTone =
-    group.preference === "favorite"
-      ? "rounded-lg bg-seal/[0.045] ring-1 ring-inset ring-seal/20"
-      : group.preference === "average" || group.preference === "unrated"
-        ? "opacity-80 transition hover:opacity-100"
-        : "rounded-lg transition hover:bg-ink/[0.03]"
+    group.preference === "average" || group.preference === "unrated"
+      ? "opacity-80 transition hover:opacity-100"
+      : "rounded-lg transition hover:bg-ink/[0.03]"
 
   return (
     <section className="py-1.5">
