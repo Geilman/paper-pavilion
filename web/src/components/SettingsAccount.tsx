@@ -67,7 +67,7 @@ export default function SettingsAccount() {
   return (
     <section
       aria-labelledby="account-heading"
-      className="rounded-2xl border border-ink/10 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+      className="rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>

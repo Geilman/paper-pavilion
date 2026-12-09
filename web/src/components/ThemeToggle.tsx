@@ -25,7 +25,7 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/10 bg-paper-deep text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/15 bg-paper-deep text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10"
       aria-label={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
       title={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
     >

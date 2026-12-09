@@ -22,7 +22,7 @@ const STATE_LABEL: Record<ScanState, string> = {
 }
 
 const STATE_BADGE: Record<ScanState, string> = {
-  idle: "bg-ink/5 text-ink-soft ring-ink/10",
+  idle: "bg-ink/5 text-ink-soft ring-ink/15",
   running: "bg-seal/10 text-seal ring-seal/20",
   done: "bg-emerald-500/10 text-emerald-700 ring-emerald-600/20 dark:text-emerald-400",
   error: "bg-seal/10 text-seal ring-seal/20",
@@ -129,7 +129,7 @@ export default function Settings() {
 
       <section
         aria-labelledby="scan-heading"
-        className="rounded-2xl border border-ink/10 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+        className="rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -231,7 +231,7 @@ export default function Settings() {
 
       <section
         aria-labelledby="trash-heading"
-        className="rounded-2xl border border-ink/10 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+        className="rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -267,7 +267,7 @@ export default function Settings() {
             回收站是空的。在漫画详情页点击「移入回收站」后会出现在这里。
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-xl border border-ink/10 dark:divide-white/10">
+          <ul className="mt-4 divide-y divide-ink/15 overflow-hidden rounded-xl border border-ink/15 dark:divide-white/10">
             {trash.map((item) => (
               <TrashRow
                 key={item.book.id}
@@ -373,7 +373,7 @@ function TrashCover({ label }: { label: string }) {
   const { from, to } = gradientFor(label)
   return (
     <span
-      className="relative flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md ring-1 ring-ink/10"
+      className="relative flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md ring-1 ring-ink/15"
       style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
       aria-hidden="true"
     >

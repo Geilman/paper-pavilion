@@ -17,7 +17,7 @@ const VIEW_BUTTON_ACTIVE = "bg-white text-ink shadow-sm dark:bg-white/10"
 const VIEW_BUTTON_IDLE = "text-ink-soft hover:text-ink"
 
 const ICON_BUTTON =
-  "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/10 bg-paper-deep text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10"
+  "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/15 bg-paper-deep text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10"
 
 export default function Layout() {
   const location = useLocation()
@@ -70,7 +70,7 @@ export default function Layout() {
           <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto">
             {isHome && (
               <div
-                className="inline-flex items-center rounded-full border border-ink/10 bg-paper-deep p-[3px]"
+                className="inline-flex items-center rounded-full border border-ink/15 bg-paper-deep p-[3px]"
                 role="group"
                 aria-label="视图切换"
               >

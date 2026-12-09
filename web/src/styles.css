@@ -11,11 +11,11 @@
 }
 
 @theme {
-  --color-paper: #f6f4ef;
-  --color-paper-deep: #eeece5;
-  --color-ink: #1e1c19;
-  --color-ink-soft: #68635a;
-  --color-seal: #b87324;
+  --color-paper: #f0ece3;
+  --color-paper-deep: #e5dfd3;
+  --color-ink: #1b1814;
+  --color-ink-soft: #585248;
+  --color-seal: #a5641a;
   --font-serif: "LXGW WenKai", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --font-sans: "LXGW WenKai", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }

@@ -45,11 +45,11 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-ink/10 bg-paper shadow-2xl sm:rounded-2xl ${
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-ink/15 bg-paper shadow-2xl sm:rounded-2xl ${
           wide ? "sm:max-w-xl" : "sm:max-w-md"
         }`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-ink/10 px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-ink/15 px-5 py-4">
           <h2 id={titleId} className="font-serif text-lg font-semibold">
             {title}
           </h2>

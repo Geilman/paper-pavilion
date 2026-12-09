@@ -35,7 +35,7 @@ export default function AuthorDetail() {
   const author = authorQuery.data
   return (
     <div className="space-y-9">
-      <header className="border-b border-ink/10 pb-6 sm:pb-8">
+      <header className="border-b border-ink/15 pb-6 sm:pb-8">
         <p className="text-xs uppercase tracking-[0.24em] text-ink-soft/70">作者</p>
         <h1 className="mt-2 break-words font-serif text-3xl font-semibold leading-tight sm:text-4xl">
           {author.name}
@@ -64,7 +64,7 @@ export default function AuthorDetail() {
             {author.aliases.map((alias) => (
               <span
                 key={alias}
-                className="rounded-full border border-ink/10 bg-paper-deep/60 px-2 py-0.5"
+                className="rounded-full border border-ink/15 bg-paper-deep/60 px-2 py-0.5"
               >
                 {alias}
               </span>
@@ -82,7 +82,7 @@ export default function AuthorDetail() {
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border border-ink/10 bg-paper-deep/40 px-5 py-10 text-center text-sm text-ink-soft">
+          <p className="rounded-xl border border-ink/15 bg-paper-deep/40 px-5 py-10 text-center text-sm text-ink-soft">
             暂无作品
           </p>
         )}
@@ -94,7 +94,7 @@ export default function AuthorDetail() {
 function AuthorLoading() {
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-ink/10 pb-8">
+      <div className="space-y-3 border-b border-ink/15 pb-8">
         <div className="h-3 w-14 animate-pulse rounded bg-paper-deep/70" />
         <div className="h-9 w-48 animate-pulse rounded bg-paper-deep/70" />
         <div className="h-4 w-80 max-w-full animate-pulse rounded bg-paper-deep/60" />

@@ -185,7 +185,7 @@ export default function AllBooks() {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-ink/10 bg-paper-deep/85 px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
+      <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-ink/15 bg-paper-deep px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <AuthorPicker
             authors={authors}
@@ -278,7 +278,7 @@ export default function AllBooks() {
             onChange={(event) => setQuery(event.target.value)}
             aria-label="搜索书名、作者或标签"
             placeholder="搜索书名或作者…"
-            className="h-9 w-full rounded-full border border-ink/10 bg-paper pl-8 pr-9 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(184,115,36,0.12)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(217,155,82,0.14)]"
+            className="h-9 w-full rounded-full border border-ink/15 bg-paper pl-8 pr-9 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(165,100,26,0.14)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(217,155,82,0.14)]"
           />
           {query ? (
             <button
@@ -291,7 +291,7 @@ export default function AllBooks() {
               ×
             </button>
           ) : (
-            <span className="pointer-events-none absolute right-2.5 hidden rounded border border-ink/10 bg-paper px-1.5 text-[11px] text-ink-soft/70 sm:block">
+            <span className="pointer-events-none absolute right-2.5 hidden rounded border border-ink/15 bg-paper px-1.5 text-[11px] text-ink-soft/70 sm:block">
               /
             </span>
           )}
@@ -299,7 +299,7 @@ export default function AllBooks() {
       </div>
 
       {booksQuery.isError ? (
-        <div className="rounded-2xl border border-ink/10 bg-paper-deep/50 px-6 py-16 text-center">
+        <div className="rounded-2xl border border-ink/15 bg-paper-deep/60 px-6 py-16 text-center">
           <p className="text-sm text-ink-soft">
             {booksQuery.error instanceof ApiError ? booksQuery.error.message : "书库加载失败"}
           </p>
@@ -404,7 +404,7 @@ function Pagination({
         type="button"
         onClick={() => onChange(page - 1)}
         disabled={page <= 1 || loading}
-        className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/10 bg-paper px-3 transition hover:border-ink/20 hover:text-ink disabled:cursor-default disabled:opacity-40"
+        className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/15 bg-paper px-3 transition hover:border-ink/20 hover:text-ink disabled:cursor-default disabled:opacity-40"
       >
         上一页
       </button>
@@ -415,7 +415,7 @@ function Pagination({
         type="button"
         onClick={() => onChange(page + 1)}
         disabled={page >= pageCount || loading}
-        className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/10 bg-paper px-3 transition hover:border-ink/20 hover:text-ink disabled:cursor-default disabled:opacity-40"
+        className="inline-flex h-8 items-center gap-1 rounded-full border border-ink/15 bg-paper px-3 transition hover:border-ink/20 hover:text-ink disabled:cursor-default disabled:opacity-40"
       >
         下一页
       </button>
@@ -433,7 +433,7 @@ function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-ink/20 bg-paper-deep/40 px-6 py-20 text-center">
+    <div className="rounded-2xl border border-dashed border-ink/20 bg-paper-deep/50 px-6 py-20 text-center">
       <p className="font-serif text-lg text-ink">{title}</p>
       <p className="mt-2 text-sm text-ink-soft">{hint}</p>
       {action}
@@ -493,7 +493,7 @@ function Dropdown({
         className={`inline-flex h-9 max-w-[10rem] items-center gap-2 rounded-full border px-3 text-[12.5px] transition ${
           active
             ? "border-seal/30 bg-seal/15 text-seal"
-            : "border-ink/10 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
+            : "border-ink/15 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
         }`}
       >
         <span className="truncate">{selected?.label ?? label}</span>
@@ -516,7 +516,7 @@ function Dropdown({
 
       {open && (
         <div
-          className={`absolute top-[calc(100%+8px)] z-40 min-w-[190px] max-w-[calc(100vw-44px)] overflow-hidden rounded-[14px] border border-ink/10 bg-paper shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] ${
+          className={`absolute top-[calc(100%+8px)] z-40 min-w-[190px] max-w-[calc(100vw-44px)] overflow-hidden rounded-[14px] border border-ink/15 bg-paper shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -629,7 +629,7 @@ function AuthorPicker({
         className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[12.5px] transition ${
           selected !== ALL_FILTER
             ? "border-seal/30 bg-seal/15 text-seal"
-            : "border-ink/10 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
+            : "border-ink/15 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
         }`}
       >
         <svg
@@ -663,8 +663,8 @@ function AuthorPicker({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-40 w-[320px] max-w-[calc(100vw-44px)] overflow-hidden rounded-[14px] border border-ink/10 bg-paper shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)]">
-          <div className="border-b border-ink/10 p-3">
+        <div className="absolute left-0 top-[calc(100%+8px)] z-40 w-[320px] max-w-[calc(100vw-44px)] overflow-hidden rounded-[14px] border border-ink/15 bg-paper shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)]">
+          <div className="border-b border-ink/15 p-3">
             <div className="relative">
               <svg
                 viewBox="0 0 24 24"
@@ -684,7 +684,7 @@ function AuthorPicker({
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="搜索作者…"
                 aria-label="搜索作者"
-                className="h-9 w-full rounded-full border border-ink/10 bg-paper-deep pl-8 pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white dark:focus:bg-white/5"
+                className="h-9 w-full rounded-full border border-ink/15 bg-paper-deep pl-8 pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white dark:focus:bg-white/5"
               />
             </div>
           </div>
@@ -796,7 +796,7 @@ function BookTable({
   onEdit: (book: Book) => void
 }) {
   return (
-    <div className="overflow-x-auto rounded-[14px] border border-ink/10 bg-paper-deep/70">
+    <div className="overflow-x-auto rounded-[14px] border border-ink/15 bg-paper-deep/80">
       <table
         className="w-full min-w-[620px] border-collapse text-left text-sm"
         aria-label="全部漫画列表"
@@ -882,7 +882,7 @@ function SortHeader({
 function BookRow({ book, onEdit }: { book: Book; onEdit: (book: Book) => void }) {
   const label = book.title || book.filename || "未命名"
   return (
-    <tr className="group border-t border-ink/10 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04]">
+    <tr className="group border-t border-ink/15 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04]">
       <th scope="row" className="max-w-0 px-3 py-2.5 text-left font-normal">
         <Link
           to={`/books/${book.id}`}
@@ -960,8 +960,8 @@ function GridSkeleton() {
 
 function ListSkeleton() {
   return (
-    <div className="overflow-hidden rounded-[14px] border border-ink/10 bg-paper-deep/70">
-      <div className="flex animate-pulse items-center gap-4 border-b border-ink/10 px-3 py-3">
+    <div className="overflow-hidden rounded-[14px] border border-ink/15 bg-paper-deep/80">
+      <div className="flex animate-pulse items-center gap-4 border-b border-ink/15 px-3 py-3">
         <div className="h-3 w-24 rounded bg-paper-deep" />
         <div className="h-3 w-20 rounded bg-paper-deep/80" />
         <div className="h-3 w-20 rounded bg-paper-deep/80" />
@@ -970,7 +970,7 @@ function ListSkeleton() {
       {Array.from({ length: LIST_SKELETON_COUNT }, (_, index) => (
         <div
           key={index}
-          className="flex animate-pulse items-center gap-4 border-b border-ink/10 px-3 py-3 last:border-0"
+          className="flex animate-pulse items-center gap-4 border-b border-ink/15 px-3 py-3 last:border-0"
         >
           <div className="h-12 w-[34px] rounded bg-paper-deep" />
           <div className="h-3.5 w-1/4 rounded bg-paper-deep/80" />

@@ -285,7 +285,7 @@ export default function BookDetail() {
       <section className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="space-y-3">
           <div
-            className={`relative aspect-[3/4] overflow-hidden rounded-xl shadow-lg ring-1 ring-ink/10 ${
+            className={`relative aspect-[3/4] overflow-hidden rounded-xl shadow-lg ring-1 ring-ink/15 ${
               coverVisible ? "bg-transparent" : "bg-paper-deep/40"
             }`}
           >
@@ -353,7 +353,7 @@ export default function BookDetail() {
               book.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-soft ring-1 ring-ink/10"
+                  className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-soft ring-1 ring-ink/15"
                 >
                   {tag}
                 </span>
@@ -679,7 +679,7 @@ function PageThumb({
       className={`group relative rounded-lg bg-transparent ring-1 transition ${
         active
           ? "ring-2 ring-amber-500"
-          : "ring-ink/10 hover:-translate-y-0.5 hover:ring-ink/30"
+          : "ring-ink/15 hover:-translate-y-0.5 hover:ring-ink/30"
       }`}
     >
       <Link
@@ -758,7 +758,7 @@ function PageThumb({
 
 function InfoRow({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-4 border-b border-ink/10 py-1.5 sm:justify-start">
+    <div className="flex min-w-0 items-baseline justify-between gap-4 border-b border-ink/15 py-1.5 sm:justify-start">
       <dt className="w-20 shrink-0 text-ink-soft">{label}</dt>
       <dd className={`min-w-0 break-words ${mono ? "font-mono text-xs" : ""}`}>{value}</dd>
     </div>

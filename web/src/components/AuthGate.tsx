@@ -27,11 +27,11 @@ function AuthShell({ children }: { children: ReactNode }) {
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-paper px-4 py-10 text-ink">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-70 [background:radial-gradient(circle_at_18%_12%,rgba(184,115,36,0.12),transparent_42%),radial-gradient(circle_at_86%_82%,rgba(30,28,25,0.08),transparent_46%)]"
+        className="pointer-events-none absolute inset-0 opacity-70 [background:radial-gradient(circle_at_18%_12%,rgba(165,100,26,0.14),transparent_42%),radial-gradient(circle_at_86%_82%,rgba(27,24,20,0.08),transparent_46%)]"
       />
       <div className="relative w-full max-w-[380px]">
         <Brand />
-        <div className="mt-7 rounded-2xl border border-ink/8 bg-paper-deep/70 p-6 shadow-[0_24px_70px_-30px_rgba(30,28,25,0.35)] backdrop-blur-xl sm:p-7">
+        <div className="mt-7 rounded-2xl border border-ink/12 bg-paper-deep/70 p-6 shadow-[0_24px_70px_-30px_rgba(30,28,25,0.35)] backdrop-blur-xl sm:p-7">
           {children}
         </div>
         <p className="mt-5 text-center text-[11px] tracking-wide text-ink-soft/70">
