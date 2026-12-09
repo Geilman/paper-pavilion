@@ -5,7 +5,7 @@ export type ThumbCols = 6 | 8 | 10
 export const THUMB_COL_OPTIONS: readonly ThumbCols[] = [6, 8, 10]
 export const DEFAULT_THUMB_COLS: ThumbCols = 8
 
-export type AllBooksView = "grid" | "list"
+export type AllBooksView = "grid" | "group" | "list"
 export const DEFAULT_ALL_BOOKS_VIEW: AllBooksView = "grid"
 
 export function parseThumbCols(raw: string | null | undefined): ThumbCols {
@@ -14,7 +14,7 @@ export function parseThumbCols(raw: string | null | undefined): ThumbCols {
 }
 
 export function parseAllBooksView(raw: string | null | undefined): AllBooksView {
-  return raw === "list" ? "list" : DEFAULT_ALL_BOOKS_VIEW
+  return raw === "list" || raw === "group" ? raw : DEFAULT_ALL_BOOKS_VIEW
 }
 
 export function readThumbCols(): ThumbCols {

@@ -88,6 +88,18 @@ export default function Layout() {
                   }
                 />
                 <ViewButton
+                  active={view === "group"}
+                  label="分组"
+                  onClick={() => changeView("group")}
+                  icon={
+                    <>
+                      <rect x="3" y="4" width="7" height="6" rx="1" />
+                      <rect x="3" y="14" width="7" height="6" rx="1" />
+                      <path d="M14 7h7M14 17h7" />
+                    </>
+                  }
+                />
+                <ViewButton
                   active={view === "list"}
                   label="列表"
                   onClick={() => changeView("list")}

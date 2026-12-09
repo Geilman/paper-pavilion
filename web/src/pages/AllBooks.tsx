@@ -1,16 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
-import { ApiError, fetchBookPage, type Book } from "../api/client"
+import { ApiError, fetchBookPage, fetchBooks, type Book } from "../api/client"
+import AuthorGroups from "../components/AuthorGroups"
 import BookCard, { RatingStars } from "../components/BookCard"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { authorPath } from "../lib/authors"
+import {
+  DEFAULT_GROUP_SORT,
+  buildAuthorGroups,
+  type GroupSort,
+  type GroupSortKey,
+} from "../lib/bookGroups"
 import type { BooksOutletContext } from "../lib/layout"
 import {
   ALL_FILTER,
   EMPTY_BOOK_FILTERS,
   DEFAULT_BOOK_SORT,
+  filterBooks,
   hasActiveFilters,
+  matchesBookQuery,
   nextSort,
   type BookFilters,
   type BookOption,
@@ -44,6 +53,11 @@ const SORT_OPTIONS: { value: string; label: string }[] = [
   { value: "size:desc", label: "文件大小" },
 ]
 
+const GROUP_SORT_OPTIONS: { value: GroupSortKey; label: string }[] = [
+  { value: "average", label: "作者均分 ↓" },
+  { value: "count", label: "作者作品数 ↓" },
+]
+
 const SORT_LABELS: Record<SortKey, string> = {
   title: "标题",
   author: "作者",
@@ -59,10 +73,12 @@ export default function AllBooks() {
   const query = searchParams.get("q") ?? ""
   const searchRef = useRef<HTMLInputElement | null>(null)
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
+  const [groupSort, setGroupSort] = useState<GroupSort>(DEFAULT_GROUP_SORT)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
   const [page, setPage] = useState(1)
   const [debouncedQuery, setDebouncedQuery] = useState(query)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
+  const [expandedAuthors, setExpandedAuthors] = useState<Set<string>>(new Set())
   const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE
 
   const setQuery = (next: string) => {
@@ -128,10 +144,31 @@ export default function AllBooks() {
     placeholderData: keepPreviousData,
   })
 
+  const isGroup = view === "group"
+  const allBooksQuery = useQuery({
+    queryKey: ["books", "group"],
+    queryFn: fetchBooks,
+    enabled: isGroup,
+    placeholderData: keepPreviousData,
+  })
+
   const books = booksQuery.data?.books ?? []
   const total = booksQuery.data?.total ?? 0
   const filteredCount = booksQuery.data?.filtered ?? 0
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize))
+  const groupBooks = useMemo(() => {
+    if (!isGroup) return []
+    return filterBooks(allBooksQuery.data ?? [], filters).filter((book) =>
+      matchesBookQuery(book, debouncedQuery),
+    )
+  }, [isGroup, allBooksQuery.data, filters, debouncedQuery])
+  const groups = useMemo(
+    () => buildAuthorGroups(groupBooks, groupSort),
+    [groupBooks, groupSort],
+  )
+  const activeTotal = isGroup ? (allBooksQuery.data?.length ?? total) : total
+  const activeFiltered = isGroup ? groupBooks.length : filteredCount
+  const activeQuery = isGroup ? allBooksQuery : booksQuery
   const authors = useMemo<BookOption[]>(
     () =>
       (booksQuery.data?.authors ?? []).map((author) => ({
@@ -169,13 +206,49 @@ export default function AllBooks() {
   }, [sort.key, sort.direction, sortValue])
   const sortIsDefault =
     sort.key === DEFAULT_BOOK_SORT.key && sort.direction === DEFAULT_BOOK_SORT.direction
+  const groupSortIsDefault =
+    groupSort.key === DEFAULT_GROUP_SORT.key &&
+    groupSort.direction === DEFAULT_GROUP_SORT.direction
+  const sortMenuValue = isGroup ? groupSort.key : sortValue
+  const sortMenuOptions = isGroup ? GROUP_SORT_OPTIONS : sortOptions
+  const sortMenuActive = isGroup ? !groupSortIsDefault : !sortIsDefault
 
   const changeSort = (key: SortKey) => setSort((current) => nextSort(current, key))
+  const changeSortMenu = (value: string) => {
+    if (isGroup) {
+      setGroupSort({ key: parseGroupSortKey(value), direction: "desc" })
+      return
+    }
+    setSort(parseSortValue(value))
+  }
 
   const clearFilters = () => {
     setFilters(EMPTY_BOOK_FILTERS)
     setSort(DEFAULT_BOOK_SORT)
+    setGroupSort(DEFAULT_GROUP_SORT)
+    setExpandedAuthors(new Set())
     setQuery("")
+  }
+
+  const toggleAuthor = (name: string) => {
+    setExpandedAuthors((current) => {
+      const next = new Set(current)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
+      return next
+    })
+  }
+
+  const allGroupsExpanded =
+    groups.length > 0 && groups.every((group) => expandedAuthors.has(group.name))
+  const toggleAllAuthors = () => {
+    setExpandedAuthors(
+      allGroupsExpanded ? new Set() : new Set(groups.map((group) => group.name)),
+    )
+  }
+
+  const onlyAuthor = (name: string) => {
+    setFilters((current) => ({ ...current, author: name }))
   }
 
   const changePage = (next: number) => {
@@ -190,12 +263,12 @@ export default function AllBooks() {
           <AuthorPicker
             authors={authors}
             selected={filters.author}
-            total={total}
+            total={activeTotal}
             onSelect={(author) => setFilters((current) => ({ ...current, author }))}
           />
           {filtersActive && (
             <span className="px-1 text-[11px] tabular-nums text-ink-soft/80">
-              {filteredCount} / {total}
+              {activeFiltered} / {activeTotal}
             </span>
           )}
 
@@ -206,7 +279,7 @@ export default function AllBooks() {
               active={filters.tag !== ALL_FILTER}
               onChange={(tag) => setFilters((current) => ({ ...current, tag }))}
               options={[
-                { value: ALL_FILTER, label: "全部标签", count: total },
+                { value: ALL_FILTER, label: "全部标签", count: activeTotal },
                 ...tags.map((tag) => ({
                   value: tag.value,
                   label: tag.label,
@@ -232,16 +305,16 @@ export default function AllBooks() {
 
           <Dropdown
             label="排序方式"
-            value={sortValue}
-            active={!sortIsDefault}
-            onChange={(value) => setSort(parseSortValue(value))}
-            options={sortOptions}
+            value={sortMenuValue}
+            active={sortMenuActive}
+            onChange={changeSortMenu}
+            options={sortMenuOptions}
           />
 
           <button
             type="button"
             onClick={clearFilters}
-            disabled={!filtersActive && sortIsDefault}
+            disabled={!filtersActive && sortIsDefault && groupSortIsDefault}
             className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-40"
           >
             <svg
@@ -298,31 +371,33 @@ export default function AllBooks() {
         </div>
       </div>
 
-      {booksQuery.isError ? (
+      {activeQuery.isError ? (
         <div className="rounded-2xl border border-ink/15 bg-paper-deep/60 px-6 py-16 text-center">
           <p className="text-sm text-ink-soft">
-            {booksQuery.error instanceof ApiError ? booksQuery.error.message : "书库加载失败"}
+            {activeQuery.error instanceof ApiError ? activeQuery.error.message : "书库加载失败"}
           </p>
           <button
             type="button"
-            onClick={() => void booksQuery.refetch()}
+            onClick={() => void activeQuery.refetch()}
             className="mt-4 rounded-full border border-ink/20 px-4 py-1.5 text-sm transition hover:bg-ink/5"
           >
             重试
           </button>
         </div>
-      ) : booksQuery.isPending ? (
-        view === "list" ? (
+      ) : activeQuery.isPending ? (
+        isGroup ? (
+          <GroupSkeleton />
+        ) : view === "list" ? (
           <ListSkeleton />
         ) : (
           <GridSkeleton />
         )
-      ) : total === 0 ? (
+      ) : activeTotal === 0 ? (
         <EmptyState
           title="书库还是空的"
           hint="把 ZIP 漫画放进 library 目录，然后在设置页重新扫描。"
         />
-      ) : filteredCount === 0 ? (
+      ) : activeFiltered === 0 ? (
         <EmptyState
           title="没有符合条件的漫画"
           hint={query ? `没有找到与「${query}」相关的作品。` : "试试放宽筛选条件。"}
@@ -338,12 +413,21 @@ export default function AllBooks() {
         />
       ) : (
         <div
-          aria-busy={booksQuery.isFetching}
+          aria-busy={activeQuery.isFetching}
           className={`transition-opacity duration-200 ${
-            booksQuery.isPlaceholderData ? "pointer-events-none opacity-55" : "opacity-100"
+            activeQuery.isPlaceholderData ? "pointer-events-none opacity-55" : "opacity-100"
           }`}
         >
-          {view === "list" ? (
+          {isGroup ? (
+            <AuthorGroups
+              groups={groups}
+              expanded={expandedAuthors}
+              filteredAuthor={filters.author}
+              onToggle={toggleAuthor}
+              onToggleAll={toggleAllAuthors}
+              onOnlyAuthor={onlyAuthor}
+            />
+          ) : view === "list" ? (
             <BookTable
               books={books}
               sort={sort}
@@ -360,7 +444,7 @@ export default function AllBooks() {
         </div>
       )}
 
-      {filteredCount > pageSize && (
+      {!isGroup && filteredCount > pageSize && (
         <Pagination
           page={page}
           pageCount={pageCount}
@@ -779,6 +863,10 @@ function parseSortValue(value: string): BookSort {
   return { key: key as SortKey, direction: direction === "asc" ? "asc" : "desc" }
 }
 
+function parseGroupSortKey(value: string): GroupSortKey {
+  return value === "count" ? "count" : "average"
+}
+
 function ariaSort(column: SortKey, sort: BookSort): "ascending" | "descending" | "none" {
   if (sort.key !== column) return "none"
   return sort.direction === "asc" ? "ascending" : "descending"
@@ -944,8 +1032,36 @@ function BookRow({ book, onEdit }: { book: Book; onEdit: (book: Book) => void })
   )
 }
 
-function GridSkeleton() {
+function GroupSkeleton() {
   return (
+    <div className="animate-pulse">
+      <div className="flex items-center justify-between px-1.5 pb-2">
+        <div className="h-3 w-32 rounded bg-paper-deep" />
+        <div className="h-6 w-16 rounded-full bg-paper-deep" />
+      </div>
+      <div className="divide-y divide-ink/10">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index} className="flex items-center gap-3 px-1.5 py-3">
+            <div className="h-7 w-7 rounded-full bg-paper-deep/70" />
+            <div className="h-3.5 w-24 rounded bg-paper-deep" />
+            <div className="hidden items-center gap-1 sm:flex">
+              {Array.from({ length: 4 }, (_, cover) => (
+                <div key={cover} className="h-9 w-7 rounded-[3px] bg-paper-deep/80" />
+              ))}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <div className="h-3 w-8 rounded bg-paper-deep/70" />
+              <div className="h-5 w-12 rounded-full bg-paper-deep/80" />
+              <div className="h-5 w-14 rounded-full bg-paper-deep/60" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function GridSkeleton() {  return (
     <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
       {Array.from({ length: GRID_SKELETON_COUNT }, (_, index) => (
         <div key={index} className="space-y-2.5">

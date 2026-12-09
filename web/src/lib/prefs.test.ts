@@ -31,8 +31,9 @@ describe("parseThumbCols", () => {
 })
 
 describe("parseAllBooksView", () => {
-  it("只接受 grid / list，其余回退 grid", () => {
+  it("只接受 grid / group / list，其余回退 grid", () => {
     expect(parseAllBooksView("list")).toBe("list")
+    expect(parseAllBooksView("group")).toBe("group")
     expect(parseAllBooksView("grid")).toBe("grid")
     expect(parseAllBooksView(null)).toBe("grid")
     expect(parseAllBooksView("cards")).toBe("grid")
@@ -52,6 +53,8 @@ describe("persisted preferences", () => {
     saveAllBooksView("list")
     expect(window.localStorage.getItem(ALL_BOOKS_VIEW_KEY)).toBe("list")
     expect(readAllBooksView()).toBe("list")
+    saveAllBooksView("group")
+    expect(readAllBooksView()).toBe("group")
   })
 
   it("存储里的非法值回退默认", () => {
