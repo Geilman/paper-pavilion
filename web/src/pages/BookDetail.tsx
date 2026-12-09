@@ -260,14 +260,6 @@ export default function BookDetail() {
   if (!book) return <DetailError message="漫画详情加载失败" />
 
   const title = book.title || book.filename
-  const finished = progress?.finished ?? false
-  const readTarget =
-    progress && !finished ? `/books/${bookId}/read?page=${progress.page + 1}` : `/books/${bookId}/read`
-  const primaryLabel = finished
-    ? "重新阅读"
-    : progress
-      ? `继续阅读 · 第 ${progress.page + 1} 页`
-      : "开始阅读"
   const coverVisible = coverLoaded && !coverFailed
 
   const goToThumbPage = (next: number) => {
@@ -304,22 +296,6 @@ export default function BookDetail() {
                 onLoad={() => setCoverLoaded(true)}
                 onError={() => setCoverFailed(true)}
               />
-            )}
-          </div>
-          <div className="grid gap-2">
-            <Link
-              to={readTarget}
-              className="rounded-lg bg-seal px-4 py-2.5 text-center text-sm font-medium text-[#12110f] shadow-[0_6px_18px_-10px_rgba(217,155,82,0.8)] transition hover:opacity-90"
-            >
-              {primaryLabel}
-            </Link>
-            {progress && (
-              <Link
-                to={`/books/${bookId}/read?page=1`}
-                className="rounded-lg border border-ink/15 px-4 py-2 text-center text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink"
-              >
-                从头阅读
-              </Link>
             )}
           </div>
         </div>
@@ -398,16 +374,7 @@ export default function BookDetail() {
 
           <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
-            <InfoRow label="页数" value={`${book.pageCount} 页`} />
             <InfoRow label="文件大小" value={formatBytes(book.size)} />
-            <InfoRow
-              label="阅读进度"
-              value={
-                progress
-                  ? `${progress.page + 1} / ${book.pageCount}${finished ? " · 已读完" : ""}`
-                  : `0 / ${book.pageCount}`
-              }
-            />
             <InfoRow label="文件更新" value={formatDate(book.mtime)} />
             <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
             <InfoRow
