@@ -7,3 +7,14 @@ web/dist/
 .DS_Store
 *.log
 .superpowers/
+
+# local secrets and archives
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.tar
+*.tar.gz
