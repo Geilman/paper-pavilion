@@ -101,7 +101,7 @@ function AuthorLoading() {
       </div>
       <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, index) => (
-          <div key={index} className="aspect-[3/4.2] animate-pulse rounded-[10px] bg-paper-deep" />
+          <div key={index} className="aspect-[182/257] animate-pulse rounded-[10px] bg-paper-deep" />
         ))}
       </div>
     </div>

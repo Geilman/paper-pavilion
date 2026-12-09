@@ -18,6 +18,8 @@ services:
       # 容器默认以 PUID:PGID 运行，需与 library 目录的属主一致。
       PUID: "1000"
       PGID: "1000"
+      # 书库目录属主不对时可设为 "true"，入口脚本只 chown /library 根目录。
+      # CHOWN_LIBRARY: "true"
     volumes:
       - ./library:/library
       - ./data:/data

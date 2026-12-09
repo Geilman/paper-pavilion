@@ -159,7 +159,7 @@ books:
 - 书的键 = 根目录下的**文件名（含扩展名，大小写敏感）**。不做内容哈希。书身份只由文件名决定：在 NAS 文件管理器里改名视为新书，旧进度不自动迁移；应用内「重命名」保持书 id 与进度。
 - 全局默认阅读方向的唯一真相源是 `defaults.reading_direction`；设置页修改写回此处。SQLite `settings` 只存密码哈希等应用状态，不存书库元数据。
 - 阅读方向优先级：书的 `reading_direction` > `defaults.reading_direction` > 内置 `rtl`。
-- `title` 缺省取文件名解析结果；`title_aliases` 用于搜索与其他语言标题。
+- `title` 缺省取文件名解析结果；`title_aliases` 用于搜索与其他语言标题；`language` 仅允许 `zh` / `en` / `ja` 或留空。
 - `author` 缺省取 `[作者]`；`authors` 映射把别名归一到规范名，界面按规范名分组。
 - `english_title` 是可选的英文标题，展示在书详情页；作者条目的 `english_name`、`japanese_name` 展示在作者详情页。
 - `series` / `volume` 用于首页「按系列分组」与筛选；`summary` 展示在书详情页，并参与搜索。
@@ -260,6 +260,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 
 - 后台队列，并发 2；封面目标宽 480，页缩略图宽 160；JPEG quality 82；存 `/data/thumbs/<book_id>-<mtime>-<entry_index>.jpg`。
 - 封面缺省 = 自然排序第一页，或 YAML `cover` 指定条目；封面变化时作废旧缓存。
+- 前端封面、页面缩略图与裁切预览统一使用 B5 比例（182:257）外框；横图在框内完整显示。
 - 解码失败显示占位图，不阻塞扫描。
 
 ### 7.4 阅读进度、历史、书签
@@ -279,6 +280,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 5. 按页名重映射进度与书签：改名后书签跟随页名；删当前页则停到同位置下一页，最后一页被删则回退一页；被删页上的书签一并删除。重名导致的页码交换在同一事务内先临时移到负页码再落位。
 6. 封面若被删/改名，重置封面候选并作废缩略图。
 7. 任一步失败：删除临时文件，原 ZIP 不动。启动时清理遗留临时文件。
+8. 新建封面：选择任意页，在前端按 B5 比例拖动/缩放裁切，导出 1600×2260 JPEG；服务端重编码后作为新条目写入 ZIP，文件名从 `00.jpg` 起，占用则继续补 `0`（`000.jpg`…），不覆盖已有页；写入后按页名重映射进度与书签。
 
 ### 7.6 整本重命名
 
@@ -357,12 +359,12 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 ## 9. 界面与信息架构
 
 - **首页（全部漫画）**：根路径直接展示全部漫画，不再有独立书架页；作者通过详情页、列表或分组组名进入独立作者页。页头含印章标识、书库总数、封面/分组/列表切换、主题与设置入口；吸顶工具栏左侧是作者选择浮层（可搜索、按作品数/名称排序）、标签/系列/评分筛选、待完善筛选、排序、分组方式（作者 / 系列）、封面/分组视图的每行数量（6 / 8 / 10 部）与重置，右侧是书名/作者/标签搜索框（`?q=`，`/` 快捷键）。封面与列表视图的搜索、筛选、排序和分页由服务端完成：封面每页 24 部，列表每页 50 部，分页按钮在底部，筛选变化回到第 1 页。分组视图按需读取一次全量书目元数据后在本地聚合，不加载整本封面。
-- **封面视图**：自适应网格（手机固定 2 列，桌面按选择显示每行 6 / 8 / 10 部），3:4.2 封面、悬停显示左上入库日期与右上页数角标、悬停「开始阅读」。
+- **封面视图**：自适应网格（手机固定 2 列，桌面按选择显示每行 6 / 8 / 10 部），B5 比例（182:257）封面、悬停显示左上入库日期与右上页数角标、悬停「开始阅读」。
 - **作者分组视图**：按作者聚拢当前筛选结果，组行显示展开箭头、作者名（链接到作者页）、作品数、最多 4 张代表作迷你封面、作者均分、喜好胶囊（偏爱 / 尚可 / 一般 / 未评定）和「只看 TA」；喜爱程度以胶囊标识，均分较低的组与未评定组适度弱化。均分只统计已评分作品；默认按均分降序（同分作品数多优先，未评定沉底），也可按作品数排序。支持单组与全部展开/折叠；展开后以封面网格展示该作者全部作品，列数跟随每行数量设置。评分修改后组行均分与排序实时重算。
 - **系列分组**：分组视图可切换「按作者 / 按系列」，选择记忆在 `localStorage`；系列组显示系列名、作品数、代表作封面、均分与「只看此系列」，未填系列的书归入「未归类」。
 - **列表视图**：不展示封面，仅标题、作者、评分、页数、收录日期、大小；表头可点击排序；手机隐藏次要列。每行尾部的铅笔按钮在悬停/聚焦时出现，打开与书详情相同的元数据浮动编辑窗。视图选择存 `localStorage`。
 - **搜索与筛选**：搜索匹配标题、文件名、作者、英文标题、系列、卷号、简介与标签，写入 URL 便于分享/刷新；额外提供系列筛选与「待完善」（缺作者/标签/评分）筛选；作者浮层与快捷胶囊、标签、评分、排序均作用于同一批结果；空结果保留工具栏并提供清除。
-- **书详情**：封面、标题与英文标题、作者（可点击进入作者页）、标签、可点击评分、文件大小、收录与更新时间、页面缩略图网格（点击任意一页进入阅读）；元数据表不重复展示阅读方向与评分，点击文件名下载原始 ZIP。编辑标题/英文标题/作者/系列/卷号/简介/标签/评分/阅读方向/备注在浮动窗口中进行；「AI 补全」打开逐字段建议窗；整本重命名、移入回收站、页改名与删页保留。
+- **书详情**：B5 封面、标题与英文标题、作者（可点击进入作者页）、标签、可点击评分、文件大小、收录与更新时间、语言、页面缩略图网格（B5 比例、完整显示、点击任意一页进入阅读）；元数据表不重复展示阅读方向与评分，点击文件名下载原始 ZIP。编辑标题/英文标题/作者/系列/卷号/简介/语言/标签/评分/阅读方向/备注在浮动窗口中进行；「新建封面」可选择任意页、按 B5 裁剪并写入 ZIP 第一张（已有 `00.jpg` 时自动补零，不覆盖）；「AI 补全」打开逐字段建议窗；整本重命名、移入回收站、页改名与删页保留。
 - **作者详情页**：展示作者规范名、英文名、日文名、别名与作品数，以及该作者的全部作品封面网格。
 - **阅读器**：全屏沉浸，独立路由，工具栏半透明浮层。
 - **设置**：扫描状态与手动触发、回收站列表（恢复 / 永久删除，均需确认）、账户与访问（退出登录、修改密码）。
@@ -372,7 +374,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/books` | 列表；带 `page`/`pageSize` 时服务端搜索/筛选/排序/分页并返回作者、标签、系列 facets；支持 `series`、`incomplete`；不带参数时兼容返回全量 `{books}` |
+| GET | `/api/books` | 列表；带 `page`/`pageSize` 时服务端搜索/筛选/排序/分页并返回作者、标签、系列、语言 facets；支持 `series`、`language`、`incomplete`；不带参数时兼容返回全量 `{books}` |
 | POST | `/api/books/batch` | 批量修改作者/系列/卷号/评分与标签增删 |
 | GET | `/api/tags` | 全部标签与作品数 |
 | POST | `/api/tags/rename` | 标签重命名或合并 |
@@ -392,6 +394,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 | GET | `/api/books/{id}/pages/{index}/image` | 流式页面；`w` 可选 |
 | PATCH | `/api/books/{id}/pages/{index}` | 页重命名；返回 `{book, pages}` |
 | DELETE | `/api/books/{id}/pages/{index}` | 页删除；返回 `{book, pages}`，最后一页返回 409 |
+| POST | `/api/books/{id}/cover` | 上传 JPEG 封面；服务端重编码后写入 ZIP 第一张，自动避让已有页名，返回 `{book, pages}` |
 | GET/PUT | `/api/books/{id}/progress` | 读写进度 |
 | GET/POST/DELETE | `/api/books/{id}/bookmarks` | 书签 |
 | GET | `/api/history` | 历史 |
@@ -417,7 +420,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 - 密码用 bcrypt 哈希；登录失败按客户端 IP 限速（15 分钟内 10 次），成功后清零。
 - 会话：32 字节随机 token，数据库只存 SHA-256 摘要；HttpOnly、SameSite=Lax、Secure（HTTPS 时）；固定 30 天过期，服务端每次登录清理过期会话。
 - 文件名/页名校验：拒绝路径分隔符、`..`、控制字符；绝不把 ZIP 条目名拼成文件系统路径。
-- 容器以非 root 运行；`PUID/PGID` 入口脚本降权；文件权限错误时给出明确提示。
+- 容器以非 root 运行；`PUID/PGID` 入口脚本降权；文件权限错误返回 403 `library_read_only` 并提示检查 `/library` 挂载与属主；`CHOWN_LIBRARY=true` 可只 chown 书库根目录。
 - 默认无出站网络请求。仅当用户启用 AI 元数据助手后，服务端才会访问配置的模型 API 与 Bangumi / AniList 固定接口；资料查询与模型调用均受超时、响应大小与域名限制。
 
 ## 12. 部署
@@ -441,7 +444,7 @@ services:
     restart: unless-stopped
 ```
 
-- 环境变量：`PORT`、`LIBRARY_DIR`、`DATA_DIR`、`BASE_PATH`、`AUTH_PASSWORD`、`AUTH_DISABLED`、`SCAN_INTERVAL`、`SCAN_ON_START`、`PUID`、`PGID`、`TZ`。
+- 环境变量：`PORT`、`LIBRARY_DIR`、`DATA_DIR`、`BASE_PATH`、`AUTH_PASSWORD`、`AUTH_DISABLED`、`SCAN_INTERVAL`、`SCAN_ON_START`、`PUID`、`PGID`、`CHOWN_LIBRARY`、`TZ`。
 - Dockerfile 多阶段：Node 构建前端 → Go 构建（`CGO_ENABLED=0`）→ 运行镜像；暴露 8080；`HEALTHCHECK /healthz`。
 - 镜像目标 < 80 MB；同时输出 `linux/amd64` 与 `linux/arm64`。
 - 备份建议：`library.yaml` + `/data`（数据库与缓存）；缩略图缓存可丢。

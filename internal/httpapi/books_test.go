@@ -84,6 +84,7 @@ type bookJSON struct {
 	Rating       int      `json:"rating"`
 	PageCount    int      `json:"pageCount"`
 	Direction    string   `json:"direction"`
+	Language     string   `json:"language"`
 	Missing      bool     `json:"missing"`
 }
 
@@ -482,6 +483,64 @@ books:
 	capped := get("/api/books?page=1&pageSize=1000")
 	if capped.PageSize != maxBookPageSize {
 		t.Fatalf("pageSize = %d, want %d", capped.PageSize, maxBookPageSize)
+	}
+}
+
+func TestListBooksLanguageFilterAndFacet(t *testing.T) {
+	d := newTestDeps(t, `
+version: 1
+books:
+  "A.zip": {title: A, language: zh}
+  "B.zip": {title: B, language: en}
+  "C.zip": {title: C}
+`)
+	for _, name := range []string{"A.zip", "B.zip", "C.zip"} {
+		insertBook(t, d.Store, name, name, "", 1)
+	}
+	h := New(d)
+
+	type pageBody struct {
+		Filtered  int        `json:"filtered"`
+		Books     []bookJSON `json:"books"`
+		Languages []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
+		} `json:"languages"`
+	}
+	get := func(path string) pageBody {
+		t.Helper()
+		rec := doRequest(t, h, http.MethodGet, path)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d; body=%s", path, rec.Code, rec.Body.String())
+		}
+		var body pageBody
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+
+	all := get("/api/books?page=1&pageSize=10&sort=title:asc")
+	counts := map[string]int{}
+	for _, language := range all.Languages {
+		counts[language.Name] = language.Count
+	}
+	if counts["zh"] != 1 || counts["en"] != 1 || counts[""] != 1 {
+		t.Fatalf("languages = %+v", all.Languages)
+	}
+
+	zh := get("/api/books?page=1&pageSize=10&language=zh")
+	if zh.Filtered != 1 || len(zh.Books) != 1 || zh.Books[0].Title != "A" || zh.Books[0].Language != "zh" {
+		t.Fatalf("zh filter = %+v", zh)
+	}
+	unset := get("/api/books?page=1&pageSize=10&language=unset")
+	if unset.Filtered != 1 || len(unset.Books) != 1 || unset.Books[0].Title != "C" {
+		t.Fatalf("unset filter = %+v", unset)
+	}
+
+	rec := doRequest(t, h, http.MethodGet, "/api/books?language=fr")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid language status = %d; body=%s", rec.Code, rec.Body.String())
 	}
 }
 

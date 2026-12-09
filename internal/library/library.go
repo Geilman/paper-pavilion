@@ -33,6 +33,7 @@ type BookMeta struct {
 	Series                string         `yaml:"series,omitempty"`
 	Volume                string         `yaml:"volume,omitempty"`
 	Summary               string         `yaml:"summary,omitempty"`
+	Language              string         `yaml:"language,omitempty"`
 	ReadingDirection      string         `yaml:"reading_direction,omitempty"`
 	Cover                 string         `yaml:"cover,omitempty"`
 	Note                  string         `yaml:"note,omitempty"`
@@ -406,6 +407,7 @@ type Resolved struct {
 	Series                string
 	Volume                string
 	Summary               string
+	Language              string
 	Direction             string
 	DoublePageCoverSingle bool
 }
@@ -450,6 +452,7 @@ func Resolve(b model.Book, d Data) Resolved {
 		Series:                strings.TrimSpace(meta.Series),
 		Volume:                strings.TrimSpace(meta.Volume),
 		Summary:               strings.TrimSpace(meta.Summary),
+		Language:              strings.TrimSpace(meta.Language),
 		Direction:             dir,
 		DoublePageCoverSingle: doubleCoverSingle,
 	}
@@ -523,6 +526,7 @@ func cloneBookMeta(m BookMeta) BookMeta {
 		Series:           m.Series,
 		Volume:           m.Volume,
 		Summary:          m.Summary,
+		Language:         m.Language,
 		ReadingDirection: m.ReadingDirection,
 		Cover:            m.Cover,
 		Note:             m.Note,

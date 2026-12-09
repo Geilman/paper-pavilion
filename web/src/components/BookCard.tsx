@@ -27,7 +27,7 @@ export default function BookCard({ book }: { book: Book }) {
       aria-label={`查看 ${label}`}
     >
       <div
-        className="relative aspect-[3/4.2] overflow-hidden rounded-[10px] bg-paper-deep shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-ink/15 transition duration-300 ease-out group-hover:-translate-y-[5px] group-hover:shadow-[0_18px_32px_-16px_rgba(0,0,0,0.35)] group-focus-visible:ring-2 group-focus-visible:ring-seal"
+        className="relative aspect-[182/257] overflow-hidden rounded-[10px] bg-paper-deep shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-ink/15 transition duration-300 ease-out group-hover:-translate-y-[5px] group-hover:shadow-[0_18px_32px_-16px_rgba(0,0,0,0.35)] group-focus-visible:ring-2 group-focus-visible:ring-seal"
         style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
       >
         <span className="absolute inset-0 flex items-center justify-center font-serif text-4xl text-white/85 drop-shadow-sm">

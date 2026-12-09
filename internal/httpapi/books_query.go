@@ -26,14 +26,15 @@ type tagCountDTO struct {
 }
 
 type bookPageDTO struct {
-	Books    []bookDTO     `json:"books"`
-	Total    int           `json:"total"`
-	Filtered int           `json:"filtered"`
-	Page     int           `json:"page"`
-	PageSize int           `json:"pageSize"`
-	Authors  []authorDTO   `json:"authors"`
-	Tags     []tagCountDTO `json:"tags"`
-	Series   []tagCountDTO `json:"series"`
+	Books     []bookDTO     `json:"books"`
+	Total     int           `json:"total"`
+	Filtered  int           `json:"filtered"`
+	Page      int           `json:"page"`
+	PageSize  int           `json:"pageSize"`
+	Authors   []authorDTO   `json:"authors"`
+	Tags      []tagCountDTO `json:"tags"`
+	Series    []tagCountDTO `json:"series"`
+	Languages []tagCountDTO `json:"languages"`
 }
 
 type bookQuery struct {
@@ -43,6 +44,7 @@ type bookQuery struct {
 	author     string
 	tag        string
 	series     string
+	language   string
 	rating     string
 	incomplete bool
 	sortKey    string
@@ -51,7 +53,7 @@ type bookQuery struct {
 
 func wantsBookPage(r *http.Request) bool {
 	q := r.URL.Query()
-	for _, key := range []string{"page", "pageSize", "q", "author", "tag", "series", "rating", "incomplete", "sort"} {
+	for _, key := range []string{"page", "pageSize", "q", "author", "tag", "series", "language", "rating", "incomplete", "sort"} {
 		if q.Has(key) {
 			return true
 		}
@@ -68,6 +70,7 @@ func parseBookQuery(r *http.Request) (bookQuery, error) {
 		author:   strings.TrimSpace(values.Get("author")),
 		tag:      strings.TrimSpace(values.Get("tag")),
 		series:   strings.TrimSpace(values.Get("series")),
+		language: strings.TrimSpace(values.Get("language")),
 		rating:   strings.TrimSpace(values.Get("rating")),
 		sortKey:  "addedAt",
 		sortDir:  "desc",
@@ -103,6 +106,11 @@ func parseBookQuery(r *http.Request) (bookQuery, error) {
 	case "", "all", "unrated", "1", "2", "3", "4", "5":
 	default:
 		return bookQuery{}, fmt.Errorf("评分筛选无效")
+	}
+	switch out.language {
+	case "", "all", "zh", "en", "ja", "unset":
+	default:
+		return bookQuery{}, fmt.Errorf("语言筛选无效")
 	}
 	if raw := strings.TrimSpace(values.Get("sort")); raw != "" {
 		key, direction, ok := strings.Cut(raw, ":")
@@ -149,7 +157,7 @@ func (d Deps) listBooksPage(w http.ResponseWriter, r *http.Request) {
 		all = append(all, library.Resolve(b, snapshot))
 	}
 
-	authors, tags, series := facetsFor(all)
+	authors, tags, series, languages := facetsFor(all)
 	matched := make([]library.Resolved, 0, len(all))
 	for _, book := range all {
 		if matchesBookFilters(book, query) {
@@ -172,23 +180,26 @@ func (d Deps) listBooksPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, bookPageDTO{
-		Books:    pageBooks,
-		Total:    len(all),
-		Filtered: len(matched),
-		Page:     query.page,
-		PageSize: query.pageSize,
-		Authors:  authors,
-		Tags:     tags,
-		Series:   series,
+		Books:     pageBooks,
+		Total:     len(all),
+		Filtered:  len(matched),
+		Page:      query.page,
+		PageSize:  query.pageSize,
+		Authors:   authors,
+		Tags:      tags,
+		Series:    series,
+		Languages: languages,
 	})
 }
 
-func facetsFor(books []library.Resolved) ([]authorDTO, []tagCountDTO, []tagCountDTO) {
+func facetsFor(books []library.Resolved) ([]authorDTO, []tagCountDTO, []tagCountDTO, []tagCountDTO) {
 	authorCounts := make(map[string]int)
 	tagCounts := make(map[string]int)
 	seriesCounts := make(map[string]int)
+	languageCounts := make(map[string]int)
 	for _, book := range books {
 		authorCounts[book.Author]++
+		languageCounts[book.Language]++
 		if book.Series != "" {
 			seriesCounts[book.Series]++
 		}
@@ -208,7 +219,8 @@ func facetsFor(books []library.Resolved) ([]authorDTO, []tagCountDTO, []tagCount
 	})
 	tags := countsToDTO(tagCounts, collator)
 	series := countsToDTO(seriesCounts, collator)
-	return authors, tags, series
+	languages := countsToDTO(languageCounts, collator)
+	return authors, tags, series, languages
 }
 
 func countsToDTO(counts map[string]int, collator *collate.Collator) []tagCountDTO {
@@ -232,6 +244,13 @@ func matchesBookFilters(book library.Resolved, query bookQuery) bool {
 	if query.series != "" && book.Series != query.series {
 		return false
 	}
+	if query.language == "unset" {
+		if book.Language != "" {
+			return false
+		}
+	} else if query.language != "" && query.language != "all" && book.Language != query.language {
+		return false
+	}
 	if query.incomplete && metadataComplete(book) {
 		return false
 	}
@@ -250,7 +269,7 @@ func matchesBookFilters(book library.Resolved, query bookQuery) bool {
 	if query.query != "" {
 		haystack := strings.Join(append([]string{
 			bookTitle(book), book.Book.Filename, book.Author,
-			book.EnglishTitle, book.Series, book.Volume, book.Summary,
+			book.EnglishTitle, book.Series, book.Volume, book.Summary, book.Language,
 		}, book.Meta.Tags...), "\n")
 		if !strings.Contains(strings.ToLower(haystack), strings.ToLower(query.query)) {
 			return false

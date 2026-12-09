@@ -90,6 +90,7 @@ func New(d Deps) http.Handler {
 			api.Delete("/books/{id}/pages/{index}", d.deletePage)
 			api.Get("/books/{id}/pages/{index}/image", d.pageImage)
 			api.Get("/books/{id}/cover", d.coverImage)
+			api.Post("/books/{id}/cover", d.uploadCover)
 			api.Get("/books/{id}/download", d.downloadBook)
 			api.Get("/books/{id}/progress", d.getProgress)
 			api.Put("/books/{id}/progress", d.putProgress)

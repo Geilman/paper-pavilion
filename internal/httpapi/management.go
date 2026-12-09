@@ -127,7 +127,7 @@ func (d Deps) listTags(w http.ResponseWriter, r *http.Request) {
 	for _, b := range books {
 		resolved = append(resolved, library.Resolve(b, snapshot))
 	}
-	_, tags, _ := facetsFor(resolved)
+	_, tags, _, _ := facetsFor(resolved)
 	writeJSON(w, http.StatusOK, map[string]any{"tags": tags})
 }
 

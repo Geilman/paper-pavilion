@@ -2,11 +2,15 @@ import { useId, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   ApiError,
+  coverUrl,
   updateBookMetadata,
   type Book,
+  type BookLanguage,
   type BookMetadataPatch,
   type ReadingDirection,
 } from "../api/client"
+import { LANGUAGE_OPTIONS } from "../lib/languages"
+import BookCoverPanel from "./BookCoverPanel"
 import { Dialog } from "./Dialog"
 
 type EditForm = {
@@ -18,6 +22,7 @@ type EditForm = {
   series: string
   volume: string
   summary: string
+  language: BookLanguage
   direction: ReadingDirection | ""
   note: string
 }
@@ -40,10 +45,12 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
     series: book.series,
     volume: book.volume,
     summary: book.summary,
+    language: book.language,
     direction: book.directionOverride,
     note: book.note,
   }))
   const [formError, setFormError] = useState<string | null>(null)
+  const [coverOpen, setCoverOpen] = useState(false)
   const mutation = useMutation({
     mutationFn: (patch: BookMetadataPatch) => updateBookMetadata(book.id, patch),
     onSuccess: (updated) => {
@@ -70,6 +77,7 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
         series: form.series.trim(),
         volume: form.volume.trim(),
         summary: form.summary.trim(),
+        language: form.language,
         direction: form.direction,
         note: form.note.trim(),
       })
@@ -81,6 +89,8 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
   }
 
   return (
+    <>
+    {!coverOpen && (
     <Dialog
       title="编辑信息"
       onClose={onClose}
@@ -107,6 +117,26 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
         </>
       }
     >
+      <div className="mb-4 flex items-center gap-3 rounded-xl border border-ink/15 bg-paper-deep/35 p-2.5">
+        <img
+          src={coverUrl(book.id, 182, book.mtime)}
+          alt={`${book.title || book.filename} 封面`}
+          className="aspect-[182/257] w-11 shrink-0 rounded-md bg-paper-deep object-cover ring-1 ring-ink/15"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-ink">封面</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-soft">
+            从页面裁切新的 B5 封面，写入压缩包第一张。
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setCoverOpen(true)}
+          className="shrink-0 rounded-lg border border-ink/15 px-3 py-1.5 text-xs text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+        >
+          新建封面
+        </button>
+      </div>
       <form
         id={formId}
         className="space-y-4"
@@ -197,6 +227,22 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
             />
           </label>
           <label className="block text-sm">
+            <span className="text-ink-soft">语言</span>
+            <select
+              value={form.language}
+              onChange={(event) =>
+                setForm({ ...form, language: event.target.value as BookLanguage })
+              }
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            >
+              {LANGUAGE_OPTIONS.map((option) => (
+                <option key={option.value || "unset"} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm">
             <span className="text-ink-soft">阅读方向</span>
             <select
               value={form.direction}
@@ -230,5 +276,17 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
         )}
       </form>
     </Dialog>
+    )}
+    {coverOpen && (
+      <BookCoverPanel
+        book={book}
+        onClose={() => setCoverOpen(false)}
+        onSaved={(updated) => {
+          queryClient.setQueryData(["book", book.id], updated)
+          onSaved?.(updated)
+        }}
+      />
+    )}
+    </>
   )
 }

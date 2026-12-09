@@ -2,12 +2,15 @@ import { apiBase } from "../lib/base"
 
 export type ReadingDirection = "rtl" | "ltr"
 
+export type BookLanguage = "" | "zh" | "en" | "ja"
+
 export type Book = {
   id: number
   filename: string
   title: string
   englishTitle: string
   titleOverride: string
+  language: BookLanguage
   author: string
   authorOverride: string
   tags: string[]
@@ -182,6 +185,7 @@ export type BookPageQuery = {
   author?: string
   tag?: string
   series?: string
+  language?: string
   incomplete?: boolean
   rating?: string
   sortKey?: string
@@ -197,6 +201,7 @@ export type BookPage = {
   authors: AuthorCount[]
   tags: AuthorCount[]
   series: AuthorCount[]
+  languages: AuthorCount[]
 }
 
 export async function fetchBookPage(params: BookPageQuery): Promise<BookPage> {
@@ -209,6 +214,7 @@ export async function fetchBookPage(params: BookPageQuery): Promise<BookPage> {
   if (params.author) search.set("author", params.author)
   if (params.tag) search.set("tag", params.tag)
   if (params.series) search.set("series", params.series)
+  if (params.language && params.language !== "all") search.set("language", params.language)
   if (params.incomplete) search.set("incomplete", "1")
   if (params.rating) search.set("rating", params.rating)
   const data = await request<BookPage>(`/books?${search.toString()}`)
@@ -218,6 +224,7 @@ export async function fetchBookPage(params: BookPageQuery): Promise<BookPage> {
     authors: data.authors ?? [],
     tags: data.tags ?? [],
     series: data.series ?? [],
+    languages: data.languages ?? [],
   }
 }
 
@@ -239,6 +246,7 @@ export type BookMetadataPatch = {
   series?: string
   volume?: string
   summary?: string
+  language?: BookLanguage
   direction?: ReadingDirection | ""
   note?: string
 }
@@ -248,6 +256,15 @@ export async function updateBookMetadata(id: number, patch: BookMetadataPatch): 
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),
+  })
+}
+
+export async function uploadBookCover(id: number, image: Blob): Promise<PagesWriteResult> {
+  const form = new FormData()
+  form.append("image", image, "cover.jpg")
+  return request<PagesWriteResult>(`/books/${id}/cover`, {
+    method: "POST",
+    body: form,
   })
 }
 

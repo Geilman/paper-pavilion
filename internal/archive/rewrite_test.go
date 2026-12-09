@@ -175,3 +175,43 @@ func TestCleanupTempsRemovesOnlyRewriteFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestRewriteAddsEntry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "book.zip")
+	writeTestArchive(t, path,
+		map[string]string{"00.jpg": "old cover", "001.png": "one"},
+		[]string{"00.jpg", "001.png"})
+
+	if err := Rewrite(path, RewriteOptions{
+		Adds: map[string][]byte{"000.jpg": []byte("new cover")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, _ := readTestArchive(t, path)
+	if entries["000.jpg"] != "new cover" {
+		t.Fatalf("added entry = %q", entries["000.jpg"])
+	}
+	if entries["00.jpg"] != "old cover" || entries["001.png"] != "one" {
+		t.Fatalf("existing entries changed: %+v", entries)
+	}
+	pages, err := ListPages(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 3 || pages[0].Name != "000.jpg" {
+		t.Fatalf("pages = %+v", pages)
+	}
+}
+
+func TestRewriteRejectsAddedEntryCollision(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "book.zip")
+	writeTestArchive(t, path,
+		map[string]string{"00.jpg": "old cover"},
+		[]string{"00.jpg"})
+
+	err := Rewrite(path, RewriteOptions{Adds: map[string][]byte{"00.JPG": []byte("new")}})
+	if err == nil {
+		t.Fatal("expected collision error")
+	}
+}

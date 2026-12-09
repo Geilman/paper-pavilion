@@ -29,6 +29,7 @@ import {
   type ThumbCols,
 } from "../lib/prefs"
 import { authorPath } from "../lib/authors"
+import { languageLabel } from "../lib/languages"
 import { formatBytes, formatDate, initialOf } from "../lib/utils"
 import {
   pageBaseName,
@@ -279,7 +280,7 @@ export default function BookDetail() {
       <section className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="space-y-3">
           <div
-            className={`relative aspect-[3/4] overflow-hidden rounded-xl shadow-lg ring-1 ring-ink/15 ${
+            className={`relative aspect-[182/257] overflow-hidden rounded-xl shadow-lg ring-1 ring-ink/15 ${
               coverVisible ? "bg-transparent" : "bg-paper-deep/40"
             }`}
           >
@@ -384,6 +385,7 @@ export default function BookDetail() {
 
           <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
+            <InfoRow label="语言" value={languageLabel(book.language)} />
             {book.series && <InfoRow label="系列" value={book.series} />}
             {book.volume && <InfoRow label="卷号" value={book.volume} />}
             <InfoRow label="文件大小" value={formatBytes(book.size)} />
@@ -684,7 +686,7 @@ function PageThumb({
         className="block overflow-hidden rounded-lg"
         aria-label={`从第 ${page.index + 1} 页开始阅读`}
       >
-        <span className="block aspect-square">
+        <span className="block aspect-[182/257]">
           <img
             src={pageImageUrl(bookId, page.index, 240, mtime)}
             alt={`第 ${page.index + 1} 页缩略图`}
@@ -766,7 +768,7 @@ function DetailLoading() {
   return (
     <div className="space-y-6">
       <div className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="aspect-[3/4] animate-pulse rounded-xl bg-paper-deep/70" />
+        <div className="aspect-[182/257] animate-pulse rounded-xl bg-paper-deep/70" />
         <div className="space-y-3">
           <div className="h-8 w-2/3 animate-pulse rounded bg-paper-deep/70" />
           <div className="h-4 w-1/3 animate-pulse rounded bg-paper-deep/60" />

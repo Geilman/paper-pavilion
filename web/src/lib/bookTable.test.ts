@@ -22,6 +22,7 @@ function book(overrides: Partial<Book>): Book {
     title: "标题",
     englishTitle: "",
     titleOverride: "",
+    language: "",
     author: "",
     authorOverride: "",
     tags: [],
@@ -49,6 +50,7 @@ const books = [
     author: "六角康",
     tags: ["科幻", "机甲"],
     rating: 5,
+    language: "zh",
     series: "星际系列",
     pageCount: 120,
     size: 900,
@@ -60,6 +62,7 @@ const books = [
     author: "空山",
     tags: ["治愈"],
     rating: 0,
+    language: "ja",
     pageCount: 50,
     size: 300,
     addedAt: "2026-01-03T00:00:00Z",
@@ -129,6 +132,15 @@ describe("filterBooks", () => {
     expect(filterBooks(books, { ...EMPTY_BOOK_FILTERS, tag: "科幻" }).map((b) => b.id)).toEqual([
       1, 3,
     ])
+  })
+
+  it("filters by language and unset language", () => {
+    expect(
+      filterBooks(books, { ...EMPTY_BOOK_FILTERS, language: "zh" }).map((b) => b.id),
+    ).toEqual([1])
+    expect(
+      filterBooks(books, { ...EMPTY_BOOK_FILTERS, language: "unset" }).map((b) => b.id),
+    ).toEqual([3])
   })
 
   it("filters by unrated and minimum rating", () => {

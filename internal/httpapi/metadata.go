@@ -18,6 +18,7 @@ type metadataPatch struct {
 	Series       *string   `json:"series"`
 	Volume       *string   `json:"volume"`
 	Summary      *string   `json:"summary"`
+	Language     *string   `json:"language"`
 	Direction    *string   `json:"direction"`
 	Note         *string   `json:"note"`
 }
@@ -55,6 +56,13 @@ func (d Deps) updateBookMetadata(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if patch.Language != nil {
+		lang := strings.TrimSpace(*patch.Language)
+		if lang != "" && lang != "zh" && lang != "en" && lang != "ja" {
+			writeError(w, http.StatusBadRequest, "bad_request", "语言必须是 zh、en 或 ja")
+			return
+		}
+	}
 
 	err = d.Library.UpdateBook(book.Filename, func(meta *library.BookMeta) {
 		if patch.Title != nil {
@@ -80,6 +88,9 @@ func (d Deps) updateBookMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		if patch.Summary != nil {
 			meta.Summary = strings.TrimSpace(*patch.Summary)
+		}
+		if patch.Language != nil {
+			meta.Language = strings.TrimSpace(*patch.Language)
 		}
 		if patch.Direction != nil {
 			meta.ReadingDirection = strings.TrimSpace(*patch.Direction)

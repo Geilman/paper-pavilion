@@ -221,6 +221,10 @@ func pageRenameTarget(current model.Page, raw string) (string, error) {
 }
 
 func (d Deps) updateAfterPageChange(ctx context.Context, b model.Book, oldPages, newPages []model.Page, renamed map[string]string, deleted map[string]bool) error {
+	return d.updateAfterPageChangeWithCover(ctx, b, oldPages, newPages, renamed, deleted, "")
+}
+
+func (d Deps) updateAfterPageChangeWithCover(ctx context.Context, b model.Book, oldPages, newPages []model.Page, renamed map[string]string, deleted map[string]bool, coverOverride string) error {
 	archivePath, ok := d.bookPath(b)
 	if !ok {
 		return fmt.Errorf("漫画文件不存在")
@@ -230,8 +234,8 @@ func (d Deps) updateAfterPageChange(ctx context.Context, b model.Book, oldPages,
 		return err
 	}
 
-	coverEntry := ""
-	if len(newPages) > 0 {
+	coverEntry := coverOverride
+	if len(newPages) > 0 && coverEntry == "" {
 		for i, p := range oldPages {
 			if p.RawName != b.CoverEntry && p.Name != b.CoverEntry {
 				continue
@@ -366,11 +370,21 @@ func (d Deps) writeRewriteError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, archive.ErrEncrypted):
 		writeError(w, http.StatusUnprocessableEntity, "encrypted_archive", "不支持加密压缩包")
+	case errors.Is(err, os.ErrPermission):
+		d.writeLibraryError(w, err)
 	case strings.Contains(err.Error(), "collides"):
 		writeError(w, http.StatusConflict, "conflict", "页名冲突")
 	default:
 		writeError(w, http.StatusInternalServerError, "rewrite_failed", err.Error())
 	}
+}
+
+func (d Deps) writeLibraryError(w http.ResponseWriter, err error) {
+	if errors.Is(err, os.ErrPermission) {
+		writeError(w, http.StatusForbidden, "library_read_only", "漫画目录不可写，请检查 /library 是否为读写挂载，以及 PUID/PGID 是否有目录写权限")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 }
 
 func (d Deps) renameBook(w http.ResponseWriter, r *http.Request) {
@@ -427,7 +441,7 @@ func (d Deps) renameBook(w http.ResponseWriter, r *http.Request) {
 	}
 	d.invalidateArchive(oldPath)
 	if err := os.Rename(oldPath, newPath); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		d.writeLibraryError(w, err)
 		return
 	}
 	if err := d.Store.RenameBook(r.Context(), b.ID, filename); err != nil {
@@ -513,14 +527,14 @@ func (d Deps) trashBook(w http.ResponseWriter, r *http.Request) {
 	}
 	dir := filepath.Join(d.Config.LibraryDir, trashDirName, "trash")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		d.writeLibraryError(w, err)
 		return
 	}
 	now := time.Now().UTC()
 	trashed := uniqueTrashedName(dir, now, b.Filename)
 	d.invalidateArchive(oldPath)
 	if err := os.Rename(oldPath, filepath.Join(dir, trashed)); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		d.writeLibraryError(w, err)
 		return
 	}
 	if err := d.Store.TrashBook(r.Context(), b.ID, trashed, now); err != nil {
@@ -604,7 +618,7 @@ func (d Deps) restoreTrash(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "回收站文件不存在")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		d.writeLibraryError(w, err)
 		return
 	}
 	if err := d.Store.RestoreBook(r.Context(), id); err != nil {

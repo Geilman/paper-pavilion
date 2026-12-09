@@ -40,6 +40,7 @@ import {
   type SortKey,
   type RatingFilter,
 } from "../lib/bookTable"
+import { languageLabel } from "../lib/languages"
 import { formatBytes, formatDate } from "../lib/utils"
 
 const GRID_PAGE_SIZE = 24
@@ -134,6 +135,7 @@ export default function AllBooks() {
     filters.author,
     filters.tag,
     filters.series,
+    filters.language,
     filters.rating,
     filters.incomplete,
     sort.key,
@@ -151,6 +153,7 @@ export default function AllBooks() {
       filters.author,
       filters.tag,
       filters.series,
+      filters.language,
       String(filters.rating),
       filters.incomplete,
       sort.key,
@@ -164,6 +167,7 @@ export default function AllBooks() {
         author: filters.author === ALL_FILTER ? undefined : filters.author,
         tag: filters.tag === ALL_FILTER ? undefined : filters.tag,
         series: filters.series === ALL_FILTER ? undefined : filters.series,
+        language: filters.language === ALL_FILTER ? undefined : filters.language,
         incomplete: filters.incomplete,
         rating: filters.rating === "all" ? undefined : String(filters.rating),
         sortKey: sort.key,
@@ -226,6 +230,15 @@ export default function AllBooks() {
         count: item.count,
       })),
     [booksQuery.data?.series],
+  )
+  const languages = useMemo<BookOption[]>(
+    () =>
+      (booksQuery.data?.languages ?? []).map((item) => ({
+        value: item.name || "unset",
+        label: item.name ? languageLabel(item.name) : "未设置",
+        count: item.count,
+      })),
+    [booksQuery.data?.languages],
   )
   const filtersActive = hasActiveFilters(filters) || query.trim() !== ""
 
@@ -380,6 +393,23 @@ export default function AllBooks() {
               options={[
                 { value: ALL_FILTER, label: "全部系列", count: activeTotal },
                 ...series.map((item) => ({
+                  value: item.value,
+                  label: item.label,
+                  count: item.count,
+                })),
+              ]}
+            />
+          )}
+
+          {languages.length > 0 && (
+            <Dropdown
+              label="筛选语言"
+              value={filters.language}
+              active={filters.language !== ALL_FILTER}
+              onChange={(value) => setFilters((current) => ({ ...current, language: value }))}
+              options={[
+                { value: ALL_FILTER, label: "全部语言", count: activeTotal },
+                ...languages.map((item) => ({
                   value: item.value,
                   label: item.label,
                   count: item.count,
@@ -1298,7 +1328,7 @@ function GroupSkeleton() {
             <div className="h-3.5 w-24 rounded bg-paper-deep" />
             <div className="hidden items-center gap-1 sm:flex">
               {Array.from({ length: 4 }, (_, cover) => (
-                <div key={cover} className="h-9 w-7 rounded-[3px] bg-paper-deep/80" />
+                <div key={cover} className="aspect-[182/257] w-7 rounded-[3px] bg-paper-deep/80" />
               ))}
             </div>
             <div className="ml-auto flex items-center gap-2">
@@ -1317,7 +1347,7 @@ function GridSkeleton() {  return (
     <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
       {Array.from({ length: GRID_SKELETON_COUNT }, (_, index) => (
         <div key={index} className="space-y-2.5">
-          <div className="aspect-[3/4.2] animate-pulse rounded-[10px] bg-paper-deep" />
+          <div className="aspect-[182/257] animate-pulse rounded-[10px] bg-paper-deep" />
           <div className="h-3 w-4/5 animate-pulse rounded bg-paper-deep" />
           <div className="h-2.5 w-1/2 animate-pulse rounded bg-paper-deep/70" />
         </div>

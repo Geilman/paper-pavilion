@@ -150,8 +150,10 @@ func TestNaturalLess(t *testing.T) {
 		{"2.jpg", "10.jpg", true},
 		{"a", "a1", true},
 		{"a1", "a1", false},
-		{"001", "1", false},
+		{"001", "1", true},
 		{"1", "001", false},
+		{"000.jpg", "00.jpg", true},
+		{"00.jpg", "000.jpg", false},
 	}
 	for _, c := range cases {
 		if got := NaturalLess(c.a, c.b); got != c.want {

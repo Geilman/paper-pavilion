@@ -2,7 +2,7 @@
 
 运行在 NAS Docker 中的 ZIP 漫画库与阅读器。把漫画压缩包放进一个目录，纸间阁负责扫描、整理书目、记录阅读进度，并在浏览器里直接阅读。
 
-当前进度：**M5（书库管理与 AI 元数据助手）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 作者或系列分组 / 无封面列表、多选批量编辑、行内元数据编辑、服务端搜索与作者 / 标签 / 系列 / 评分 / 完整度筛选排序、服务端分页、封面/分组视图可调每行 6 / 8 / 10 部）、书详情页（文件名可下载、浮动编辑窗、AI 补全建议）、作者详情页、单页 / 双页 / 连续滚动阅读、阅读进度与书签、深色模式、评分与元数据编辑、标签重命名 / 合并 / 删除、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
+当前进度：**M5（书库管理与 AI 元数据助手）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 作者或系列分组 / 无封面列表、多选批量编辑、行内元数据编辑、服务端搜索与作者 / 标签 / 系列 / 语言 / 评分 / 完整度筛选排序、服务端分页、封面/分组视图可调每行 6 / 8 / 10 部）、书详情页（B5 封面、文件名可下载、浮动编辑窗、语言元数据、裁剪页面新建封面、AI 补全建议）、作者详情页、单页 / 双页 / 连续滚动阅读、阅读进度与书签、深色模式、评分与元数据编辑、标签重命名 / 合并 / 删除、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
 
 ## 快速开始（Docker Compose）
 
@@ -89,18 +89,20 @@ books:
     series: 测试系列
     volume: "1"
     summary: 一句话简介
+    language: zh
     reading_direction: rtl
     cover: pages/001.jpg
     note: 手写备注
 ```
 
-- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`series`、`volume`、`summary`、`reading_direction`、`cover`、`note` 可覆盖解析结果。
+- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`series`、`volume`、`summary`、`language`（`zh` / `en` / `ja`）、`reading_direction`、`cover`、`note` 可覆盖解析结果。
 - `authors` 下的 `english_name`、`japanese_name` 展示在作者详情页；`aliases` 把不同写法归到规范名。
 - 整本改名会同步移动 YAML 键；移入回收站时条目保留，永久删除时才移除。
 - 程序写回 YAML 时会保留未知字段，但可能丢失注释与原始键序；手工编辑前建议先备份。
 
 ## 写操作与回收站
 
+- 在书详情「编辑信息 → 新建封面」中可任选一页，按 B5 比例裁剪后写入压缩包第一张；已有 `00.jpg` 时自动补零为 `000.jpg`，不覆盖原图，进度与书签按页名后移。
 - 页改名 / 删除会原子重写 ZIP：先生成同目录临时包，成功后再替换；失败时原包不变。进度与书签按页名重映射，被删页上的书签一并清除。
 - 整本改名只改 ZIP 文件名，并同步 YAML 键与数据库；书 id、进度、书签保留。外部改名会被视为新书。
 - 「移入回收站」把文件移到 `.paper-pavilion/trash/`，可恢复；原文件名被占用时恢复返回冲突，不会自动改名。永久删除会移除 ZIP、数据库记录与 YAML 条目。
@@ -120,6 +122,7 @@ books:
 | `AUTH_PASSWORD` | 空 | 固定访问密码；设置后不能再在网页改密 |
 | `AUTH_DISABLED` | `true` | 默认关闭密码；设为 `false` 启用单用户密码 |
 | `PUID` / `PGID` | `1000` | 容器运行用户；需与 `library` 目录属主一致 |
+| `CHOWN_LIBRARY` | `false` | 容器以 root 启动时，是否把 `LIBRARY_DIR` 根目录 chown 给 `PUID:PGID`（非递归） |
 
 `BASE_PATH` 需以 `/` 开头，不能包含 `..`；末尾 `/` 会被去掉。`AUTH_PASSWORD` 不写入数据库，修改环境变量后重启即可生效。
 
@@ -127,7 +130,7 @@ books:
 
 - **默认无密码**，适合完全可信的内网。需要密码时设置 `AUTH_PASSWORD` 即可启用；或设置 `AUTH_DISABLED=false` 后首次访问在网页设置。
 - 启用后为单用户密码登录，会话 30 天，HttpOnly + SameSite=Lax Cookie；登录失败按 IP 限速。密码以 bcrypt 哈希存在 `data/`；网页「设置 → 账户与访问」可改密或退出，改密会让其他设备下线。
-- 容器默认以 `PUID:PGID` 运行；`DATA_DIR` 会自动 chown，`library` 目录需要提前给同一用户读写权限。
+- 容器默认以 `PUID:PGID` 运行；`DATA_DIR` 会自动 chown，`library` 目录需要提前给同一用户读写权限。若宿主机目录属主不对，可设 `CHOWN_LIBRARY=true` 让入口脚本只改书库根目录属主；大库不建议递归 chown。
 - 放到公网时请在反向代理上启用 HTTPS 并启用密码（`AUTH_DISABLED=false` 或设置 `AUTH_PASSWORD`）；`BASE_PATH` 与 `X-Forwarded-Proto` 均已支持。
 
 ## AI 元数据助手

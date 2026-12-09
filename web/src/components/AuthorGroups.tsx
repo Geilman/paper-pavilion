@@ -222,7 +222,7 @@ function MiniCover({ book, hideOnMobile = false }: { book: Book; hideOnMobile?: 
       src={coverUrl(book.id, 160, book.mtime)}
       alt=""
       loading="lazy"
-      className={`h-9 w-7 rounded-[3px] bg-paper-deep object-cover ring-1 ring-ink/15 ${
+      className={`aspect-[182/257] w-7 rounded-[3px] bg-paper-deep object-cover ring-1 ring-ink/15 ${
         hideOnMobile ? "hidden sm:block" : ""
       }`}
       onError={(event) => {

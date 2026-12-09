@@ -16,6 +16,7 @@ export type BookFilters = {
   author: string
   tag: string
   series: string
+  language: string
   rating: RatingFilter
   incomplete: boolean
 }
@@ -32,6 +33,7 @@ export const EMPTY_BOOK_FILTERS: BookFilters = {
   author: ALL_FILTER,
   tag: ALL_FILTER,
   series: ALL_FILTER,
+  language: ALL_FILTER,
   rating: "all",
   incomplete: false,
 }
@@ -52,6 +54,7 @@ export function hasActiveFilters(filters: BookFilters): boolean {
     filters.author !== ALL_FILTER ||
     filters.tag !== ALL_FILTER ||
     filters.series !== ALL_FILTER ||
+    filters.language !== ALL_FILTER ||
     filters.rating !== "all" ||
     filters.incomplete
   )
@@ -146,10 +149,14 @@ export function filterBooks(books: readonly Book[], filters: BookFilters): Book[
     const tagMatches = filters.tag === ALL_FILTER || book.tags.includes(filters.tag)
     const seriesMatches =
       filters.series === ALL_FILTER || book.series === filters.series
+    const languageMatches =
+      filters.language === ALL_FILTER ||
+      (filters.language === "unset" ? !book.language : book.language === filters.language)
     return (
       authorMatches &&
       tagMatches &&
       seriesMatches &&
+      languageMatches &&
       (!filters.incomplete || metadataIncomplete(book)) &&
       matchesRating(book.rating, filters.rating)
     )

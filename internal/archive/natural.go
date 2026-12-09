@@ -20,8 +20,15 @@ func NaturalLess(a, b string) bool {
 			for j < len(rb) && isASCIIDigit(rb[j]) {
 				j++
 			}
-			if c := compareNumeric(string(ra[si:i]), string(rb[sj:j])); c != 0 {
+			left, right := string(ra[si:i]), string(rb[sj:j])
+			if c := compareNumeric(left, right); c != 0 {
 				return c < 0
+			}
+			// Equal numeric values still need a deterministic order. More
+			// leading zeros sort first so a newly generated cover such as
+			// 000.jpg precedes an existing 00.jpg.
+			if len(left) != len(right) {
+				return len(left) > len(right)
 			}
 			continue
 		}

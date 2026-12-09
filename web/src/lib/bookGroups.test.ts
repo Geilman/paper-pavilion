@@ -14,6 +14,7 @@ function book(overrides: Partial<Book>): Book {
     title: "标题",
     englishTitle: "",
     titleOverride: "",
+    language: "",
     author: "作者",
     authorOverride: "",
     tags: [],

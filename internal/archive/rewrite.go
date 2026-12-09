@@ -7,16 +7,22 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 	"unicode"
 )
 
-// RewriteOptions describes entry renames and deletions for one archive.
+// RewriteOptions describes entry renames, deletions, and additions for one
+// archive.
 type RewriteOptions struct {
 	// Renames maps a raw ZIP entry name to its new raw name.
 	Renames map[string]string
 	// Deletes contains raw ZIP entry names to omit.
 	Deletes map[string]bool
+	// Adds contains new raw ZIP entry names and their bytes. Added entries are
+	// written after the existing entries.
+	Adds map[string][]byte
 }
 
 type rewriteEntry struct {
@@ -40,6 +46,11 @@ func Rewrite(path string, opts RewriteOptions) error {
 		}
 		if err := validateEntryName(target); err != nil {
 			return fmt.Errorf("rename target %q: %w", target, err)
+		}
+	}
+	for name := range opts.Adds {
+		if err := validateEntryName(name); err != nil {
+			return fmt.Errorf("added entry %q: %w", name, err)
 		}
 	}
 
@@ -93,6 +104,18 @@ func Rewrite(path string, opts RewriteOptions) error {
 			return fmt.Errorf("rename target %q not found", name)
 		}
 	}
+	addNames := make([]string, 0, len(opts.Adds))
+	for name := range opts.Adds {
+		key := strings.ToLower(name)
+		if previous, ok := finalNames[key]; ok {
+			return fmt.Errorf("entry %q collides with %q", name, previous)
+		}
+		finalNames[key] = name
+		addNames = append(addNames, name)
+	}
+	if len(addNames) > 0 {
+		changed = true
+	}
 	if !changed {
 		return nil
 	}
@@ -140,6 +163,18 @@ func Rewrite(path string, opts RewriteOptions) error {
 		}
 		if closeErr != nil {
 			return fmt.Errorf("close entry %q: %w", entry.file.Name, closeErr)
+		}
+	}
+	sort.Strings(addNames)
+	for _, name := range addNames {
+		header := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		header.SetModTime(time.Now())
+		w, err := zw.CreateHeader(header)
+		if err != nil {
+			return fmt.Errorf("create added entry %q: %w", name, err)
+		}
+		if _, err := w.Write(opts.Adds[name]); err != nil {
+			return fmt.Errorf("write added entry %q: %w", name, err)
 		}
 	}
 	if err := zw.Close(); err != nil {
