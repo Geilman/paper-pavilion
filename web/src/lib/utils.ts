@@ -46,6 +46,13 @@ export function formatDate(value: string | number | undefined): string {
   }).format(date)
 }
 
+export function formatCompactDate(value: string | number | undefined): string {
+  if (value === undefined || value === "") return "—"
+  const date = typeof value === "number" ? new Date(value * 1000) : new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  return `${String(date.getFullYear()).slice(-2)}-${date.getMonth() + 1}-${date.getDate()}`
+}
+
 export function formatDateTime(value: string | number | undefined): string {
   if (value === undefined || value === "") return "—"
   const date = typeof value === "number" ? new Date(value * 1000) : new Date(value)

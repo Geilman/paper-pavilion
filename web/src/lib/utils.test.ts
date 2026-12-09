@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { formatBytes, formatDate, formatDateTime, gradientFor, hashSeed, initialOf } from "./utils"
+import {
+  formatBytes,
+  formatCompactDate,
+  formatDate,
+  formatDateTime,
+  gradientFor,
+  hashSeed,
+  initialOf,
+} from "./utils"
 
 describe("initialOf", () => {
   it("取首个字符", () => {
@@ -52,6 +60,18 @@ describe("formatDate", () => {
   it("缺值回退横线", () => {
     expect(formatDate(undefined)).toBe("—")
     expect(formatDate("")).toBe("—")
+  })
+})
+
+describe("formatCompactDate", () => {
+  it("输出两位年份与不补零月日", () => {
+    const local = new Date(2026, 11, 9, 12)
+    expect(formatCompactDate(local.toISOString())).toBe("26-12-9")
+  })
+
+  it("缺值与非法值回退横线", () => {
+    expect(formatCompactDate(undefined)).toBe("—")
+    expect(formatCompactDate("not-a-date")).toBe("—")
   })
 })
 

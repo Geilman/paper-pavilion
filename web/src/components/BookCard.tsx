@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom"
 import { coverUrl, type Book } from "../api/client"
-import { gradientFor, initialOf } from "../lib/utils"
+import { formatCompactDate, gradientFor, initialOf } from "../lib/utils"
 
 export function RatingStars({ rating }: { rating: number }) {
   const value = Math.max(0, Math.min(5, Math.round(rating)))
@@ -43,6 +43,9 @@ export default function BookCard({ book }: { book: Book }) {
           }}
         />
 
+        <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
+          {formatCompactDate(book.addedAt)}
+        </span>
         <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
           {book.pageCount} 页
         </span>
