@@ -28,11 +28,12 @@ export default function Layout() {
     queryFn: fetchLibraryStats,
   })
   const isHome = location.pathname === "/"
-  const isBookDetail = /^\/books\/\d+\/?$/.test(location.pathname)
+  const detailMatch = location.pathname.match(/^\/books\/(\d+)\/?$/)
+  const isBookDetail = detailMatch !== null
 
   const goBack = () => {
-    if (location.key === "default") navigate("/")
-    else navigate(-1)
+    if (detailMatch) navigate(`/books/${detailMatch[1]}/read`)
+    else navigate("/")
   }
 
   const changeView = (next: AllBooksView) => {

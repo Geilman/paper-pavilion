@@ -21,7 +21,6 @@ type EditForm = {
   rating: number
   series: string
   volume: string
-  summary: string
   language: BookLanguage
   uncensored: boolean
   note: string
@@ -44,7 +43,6 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
     rating: book.rating,
     series: book.series,
     volume: book.volume,
-    summary: book.summary,
     language: book.language,
     uncensored: book.uncensored,
     note: book.note,
@@ -77,7 +75,6 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
         rating: form.rating,
         series: form.series.trim(),
         volume: form.volume.trim(),
-        summary: form.summary.trim(),
         language: form.language,
         uncensored: autoUncensored || form.uncensored,
         note: form.note.trim(),
@@ -215,16 +212,6 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
               onChange={(event) => setForm({ ...form, volume: event.target.value })}
               placeholder="可选，例如：3 或 3.5"
               className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-            />
-          </label>
-          <label className="block text-sm sm:col-span-2">
-            <span className="text-ink-soft">简介</span>
-            <textarea
-              value={form.summary}
-              onChange={(event) => setForm({ ...form, summary: event.target.value })}
-              rows={3}
-              placeholder="可选，内容简介"
-              className="mt-1 w-full resize-y rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
             />
           </label>
           <label className="block text-sm">

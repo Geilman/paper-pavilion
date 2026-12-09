@@ -10,7 +10,7 @@ import {
 } from "../api/client"
 import { Dialog } from "./Dialog"
 
-type FieldKey = "title" | "englishTitle" | "author" | "series" | "volume" | "summary" | "tags"
+type FieldKey = "title" | "englishTitle" | "author" | "series" | "volume" | "tags"
 
 const FIELD_LABELS: Record<FieldKey, string> = {
   title: "标题",
@@ -18,7 +18,6 @@ const FIELD_LABELS: Record<FieldKey, string> = {
   author: "作者",
   series: "系列",
   volume: "卷号",
-  summary: "简介",
   tags: "标签",
 }
 
@@ -96,7 +95,6 @@ export default function AiSuggestDialog({ book, onClose, onApplied }: AiSuggestD
     if (selected.has("author")) patch.author = suggestion.author.trim()
     if (selected.has("series")) patch.series = suggestion.series.trim()
     if (selected.has("volume")) patch.volume = suggestion.volume.trim()
-    if (selected.has("summary")) patch.summary = suggestion.summary.trim()
     if (selected.has("tags")) patch.tags = suggestion.tags
     setError(null)
     await applyMutation.mutateAsync(patch)

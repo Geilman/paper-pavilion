@@ -46,16 +46,11 @@ export default function BookCard({ book }: { book: Book }) {
         <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
           {formatCompactDate(book.addedAt)}
         </span>
-        <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
-          {book.pageCount} 页
-        </span>
-
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/65 via-black/10 to-transparent opacity-0 transition duration-300 group-hover:opacity-100" />
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1.5 justify-center pb-3 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-          <span className="rounded-full bg-seal px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-[#12110f] shadow-lg">
-            开始阅读
+        {book.uncensored && (
+          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-seal px-1.5 py-0.5 text-[10px] font-medium text-[#12110f] shadow-sm">
+            无修正
           </span>
-        </span>
+        )}
       </div>
 
       <h3

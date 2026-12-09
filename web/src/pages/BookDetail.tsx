@@ -397,14 +397,6 @@ export default function BookDetail() {
             />
             {book.note && <InfoRow label="备注" value={book.note} />}
           </dl>
-          {book.summary && (
-            <div className="mt-5 rounded-xl border border-ink/15 bg-paper-deep/40 px-4 py-3">
-              <h2 className="text-xs font-medium text-ink-soft">简介</h2>
-              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink">
-                {book.summary}
-              </p>
-            </div>
-          )}
 
         </div>
       </section>

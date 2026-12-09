@@ -115,7 +115,6 @@ books:
     rating: 4
     series: 测试系列
     volume: "1"
-    summary: 一句话简介
     language: zh
     uncensored: true
     reading_direction: rtl
@@ -123,7 +122,7 @@ books:
     note: 手写备注
 ```
 
-- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`series`、`volume`、`summary`、`language`（`zh` / `en` / `ja`）、`uncensored`、`reading_direction`、`cover`、`note` 可覆盖解析结果。`uncensored: true` 标记无修正；标题含「无修正」或「無修正」时自动视为无修正。
+- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`series`、`volume`、`language`（`zh` / `en` / `ja`）、`uncensored`、`reading_direction`、`cover`、`note` 可覆盖解析结果。`uncensored: true` 标记无修正；标题含「无修正」或「無修正」时自动视为无修正。
 - 阅读方向优先级：书的 `reading_direction` > `defaults.reading_direction` > 内置 `ltr`。版本 1 的旧库如果只有全局 `rtl`、没有单本覆盖，载入时会迁移为 `ltr`；单本明确写了 `rtl` 的不变。
 - `authors` 下的 `english_name`、`japanese_name` 展示在作者详情页；`aliases` 把不同写法归到规范名。
 - 整本改名会同步移动 YAML 键；移入回收站时条目保留，永久删除时才移除。
@@ -210,4 +209,4 @@ web/                 React 前端源码
 - **M2**：书详情与页面缩略图、单页 / 双页 / 连续滚动阅读器、阅读进度、历史、深色模式、评分与元数据编辑。
 - **M3**：页删除 / 改名、整本改名 / 删除 / 回收站、缩略图密度、首页全部漫画改版（搜索、作者 / 标签 / 评分筛选、封面与列表视图）、设置页。
 - **M4**：单用户认证、`BASE_PATH`、ZIP 读取缓存、服务端分页/搜索/筛选、非 root 容器与 PUID/PGID、手机细节、错误提示与测试补齐。
-- **M5（当前）**：系列 / 卷号 / 简介、按系列分组、标签管理与多选批量编辑、完整度筛选、AI 元数据助手（DeepSeek 中国区 + Bangumi / AniList，逐字段确认写入）。
+- **M5（当前）**：系列 / 卷号、按系列分组、标签管理与多选批量编辑、完整度筛选、AI 元数据助手（DeepSeek 中国区 + Bangumi / AniList，逐字段确认写入）。
