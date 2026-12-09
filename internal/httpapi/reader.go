@@ -262,33 +262,35 @@ func (d Deps) servePage(w http.ResponseWriter, r *http.Request, b model.Book, pa
 
 	if width > 0 && d.Thumbs != nil {
 		key := thumbs.Key(b.ID, b.Mtime, b.Size, page.RawName, width)
-		data, err := d.Thumbs.GetOrCreate(r.Context(), key, func() ([]byte, error) {
-			rc, err := d.openArchiveEntry(path, page.RawName)
-			if err != nil {
-				return nil, err
-			}
-			raw, err := io.ReadAll(rc)
-			_ = rc.Close()
-			if err != nil {
-				return nil, err
-			}
-			return thumbs.RenderJPEG(bytes.NewReader(raw), width)
-		})
-		if err == nil {
-			w.Header().Set("Content-Type", "image/jpeg")
-			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-			w.Header().Set("ETag", etag)
-			w.Header().Set("Cache-Control", "private, max-age=86400")
-			if r.Method == http.MethodHead {
+		if data, ok := d.Thumbs.Get(key); ok {
+			writeImageBytes(w, r, "image/jpeg", data, etag)
+			return
+		}
+
+		rc, err := d.openArchiveEntry(path, page.RawName)
+		if err != nil {
+			writePageOpenError(w, err)
+			return
+		}
+		raw, readErr := io.ReadAll(rc)
+		_ = rc.Close()
+		if readErr == nil && thumbs.ServesOriginal(raw, width) {
+			writeImageBytes(w, r, imageContentType(page.Name), raw, etag)
+			return
+		}
+		if readErr == nil {
+			data, err := d.Thumbs.GetOrCreate(r.Context(), key, func() ([]byte, error) {
+				return thumbs.RenderJPEG(bytes.NewReader(raw), width)
+			})
+			if err == nil {
+				writeImageBytes(w, r, "image/jpeg", data, etag)
 				return
 			}
-			_, _ = w.Write(data)
-			return
+			if r.Context().Err() != nil {
+				return
+			}
 		}
-		if r.Context().Err() != nil {
-			return
-		}
-		// Decode failures fall back to the original image.
+		// Decode or read failures fall back to the original image.
 	}
 
 	rc, err := d.openArchiveEntry(path, page.RawName)
@@ -307,11 +309,37 @@ func (d Deps) servePage(w http.ResponseWriter, r *http.Request, b model.Book, pa
 		w.Header().Set("Content-Length", strconv.FormatUint(page.Size, 10))
 	}
 	w.Header().Set("ETag", etag)
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("Cache-Control", imageCacheControl(r))
 	if r.Method == http.MethodHead {
 		return
 	}
 	_, _ = io.Copy(w, rc)
+}
+
+func writePageOpenError(w http.ResponseWriter, err error) {
+	if errors.Is(err, archive.ErrPageNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "页不存在")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
+}
+
+func writeImageBytes(w http.ResponseWriter, r *http.Request, contentType string, data []byte, etag string) {
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", imageCacheControl(r))
+	if r.Method == http.MethodHead {
+		return
+	}
+	_, _ = w.Write(data)
+}
+
+func imageCacheControl(r *http.Request) string {
+	if r.URL.Query().Get("v") != "" {
+		return "private, max-age=31536000, immutable"
+	}
+	return "private, max-age=86400"
 }
 
 func imageContentType(name string) string {

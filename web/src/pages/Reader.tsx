@@ -4,11 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import {
   ApiError,
-  addBookmark,
   addHistory,
-  deleteBookmark,
   fetchBook,
-  fetchBookmarks,
   fetchPages,
   fetchProgress,
   pageImageUrl,
@@ -123,22 +120,15 @@ export default function Reader() {
     queryFn: () => fetchProgress(bookId),
     enabled: validId,
   })
-  const bookmarksQuery = useQuery({
-    queryKey: ["bookmarks", bookId],
-    queryFn: () => fetchBookmarks(bookId),
-    enabled: validId,
-  })
-
   const [page, setPage] = useState(0)
   const [ready, setReady] = useState(false)
   const [layout, setLayout] = useState<LayoutMode>(initialLayout)
-  const [direction, setReadingDirection] = useState<ReadingDirection>("rtl")
+  const [direction, setReadingDirection] = useState<ReadingDirection>("ltr")
   const [fit, setFit] = useState<FitMode>("page")
   const [scrollFit, setScrollFit] = useState<ScrollFit>(initialScrollFit)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [chrome, setChrome] = useState(true)
-  const [panel, setPanel] = useState<"bookmarks" | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -337,12 +327,11 @@ export default function Reader() {
   }, [bookId, page, total, bookMtime])
 
   useEffect(() => {
-    if (panel) return
     const media = window.matchMedia("(max-width: 767px)")
     if (!media.matches) return
     const timer = window.setTimeout(() => setChrome(false), 3200)
     return () => window.clearTimeout(timer)
-  }, [chrome, page, panel])
+  }, [chrome, page])
 
   useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement))
@@ -465,8 +454,7 @@ export default function Reader() {
           goTo(total - 1)
           break
         case "Escape":
-          if (panel) setPanel(null)
-          else navigate(`/books/${bookId}`)
+          navigate(`/books/${bookId}`)
           break
         case "f":
         case "F":
@@ -483,10 +471,6 @@ export default function Reader() {
         case "t":
         case "T":
           navigate(`/books/${bookId}`)
-          break
-        case "b":
-        case "B":
-          setPanel((value) => (value === "bookmarks" ? null : "bookmarks"))
           break
         case "+":
         case "=":
@@ -505,7 +489,7 @@ export default function Reader() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [direction, goNext, goPrev, goTo, total, panel, navigate, zoom, scrollMode, bookId])
+  }, [direction, goNext, goPrev, goTo, total, navigate, zoom, scrollMode, bookId])
 
   useEffect(() => {
     const element = stageRef.current
@@ -602,31 +586,6 @@ export default function Reader() {
     }
   }
 
-  const addCurrentBookmark = async () => {
-    const current = pages[page]
-    if (!current) return
-    try {
-      await addBookmark(bookId, current.index, current.name)
-      await bookmarksQuery.refetch()
-      setNotice(`已加书签：第 ${current.index + 1} 页`)
-    } catch {
-      setNotice("添加书签失败")
-    }
-  }
-
-  const removeBookmark = async (id: number) => {
-    try {
-      await deleteBookmark(bookId, id)
-      await bookmarksQuery.refetch()
-    } catch {
-      setNotice("删除书签失败")
-    }
-  }
-
-  const currentBookmark = (bookmarksQuery.data ?? []).find((bookmark) =>
-    spread.includes(bookmark.page),
-  )
-
   if (!validId) {
     return <ReaderError message="漫画编号无效" />
   }
@@ -672,11 +631,6 @@ export default function Reader() {
           </p>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          {currentBookmark && (
-            <span className="hidden rounded-full bg-amber-400/15 px-2.5 py-1 text-xs text-amber-300 sm:inline">
-              已书签
-            </span>
-          )}
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
@@ -839,12 +793,6 @@ export default function Reader() {
           )}
           <span className="mx-1 h-5 w-px bg-white/15" />
           <ToolButton label="页面" hint="t" onClick={() => navigate(`/books/${bookId}`)} />
-          <ToolButton
-            label={currentBookmark ? "已书签" : "书签"}
-            hint="b"
-            active={panel === "bookmarks" || Boolean(currentBookmark)}
-            onClick={() => setPanel((value) => (value === "bookmarks" ? null : "bookmarks"))}
-          />
         </div>
         <div className="mx-auto mt-2 h-0.5 max-w-4xl overflow-hidden rounded-full bg-white/15">
           <div
@@ -853,79 +801,6 @@ export default function Reader() {
           />
         </div>
       </footer>
-
-      {panel && (
-        <div className="absolute inset-0 z-40 flex justify-end bg-black/55" onClick={() => setPanel(null)}>
-          <aside
-            className="flex h-full w-80 max-w-[86vw] flex-col bg-[#1b1916] shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-              <h2 className="font-serif text-base">书签</h2>
-              <button
-                type="button"
-                onClick={() => setPanel(null)}
-                className="rounded-full px-2 py-1 text-white/60 transition hover:bg-white/10 hover:text-white"
-                aria-label="关闭面板"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="flex min-h-0 flex-1 flex-col">
-              <div className="border-b border-white/10 p-3">
-                <button
-                  type="button"
-                  onClick={() => void addCurrentBookmark()}
-                  className="w-full rounded-lg border border-white/15 px-3 py-2 text-sm transition hover:bg-white/10"
-                >
-                  {currentBookmark
-                    ? `更新第 ${spread[0] + 1} 页书签`
-                    : `为第 ${spread[0] + 1} 页加书签`}
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                {bookmarksQuery.isLoading ? (
-                  <p className="text-sm text-white/50">读取书签…</p>
-                ) : (bookmarksQuery.data ?? []).length === 0 ? (
-                  <p className="text-sm text-white/50">还没有书签。翻到想记住的页面，点上面的按钮。</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {(bookmarksQuery.data ?? []).map((bookmark) => (
-                      <li
-                        key={bookmark.id}
-                        className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 p-2"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            goTo(bookmark.page)
-                            setPanel(null)
-                          }}
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <span className="block text-sm">第 {bookmark.page + 1} 页</span>
-                          {bookmark.note && (
-                            <span className="block truncate text-xs text-white/55">{bookmark.note}</span>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void removeBookmark(bookmark.id)}
-                          className="rounded px-2 py-1 text-xs text-white/45 transition hover:bg-white/10 hover:text-red-300"
-                          aria-label={`删除第 ${bookmark.page + 1} 页书签`}
-                        >
-                          删除
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          </aside>
-        </div>
-      )}
 
       {notice && (
         <div className="pointer-events-none absolute bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-1.5 text-sm text-white/90 shadow-lg">

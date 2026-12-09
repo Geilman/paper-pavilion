@@ -135,8 +135,11 @@ func TestReaderPagesAndImages(t *testing.T) {
 	}
 
 	rec = doRequest(t, h, http.MethodGet, "/api/books/"+itoa64(book.ID)+"/cover")
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "image/") {
 		t.Fatalf("cover status = %d type=%q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if _, _, err := image.DecodeConfig(bytes.NewReader(rec.Body.Bytes())); err != nil {
+		t.Fatalf("cover image: %v", err)
 	}
 }
 

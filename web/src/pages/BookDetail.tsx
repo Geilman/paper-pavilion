@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import {
@@ -7,7 +7,6 @@ import {
   deletePage,
   downloadUrl,
   fetchBook,
-  fetchBookmarks,
   fetchPages,
   fetchProgress,
   pageImageUrl,
@@ -73,11 +72,6 @@ export default function BookDetail() {
     queryFn: () => fetchProgress(bookId),
     enabled: validId,
   })
-  const bookmarksQuery = useQuery({
-    queryKey: ["bookmarks", bookId],
-    queryFn: () => fetchBookmarks(bookId),
-    enabled: validId,
-  })
 
   const invalidateBookLists = () => {
     void queryClient.invalidateQueries({ queryKey: ["books"] })
@@ -89,7 +83,6 @@ export default function BookDetail() {
     queryClient.setQueryData(["book", bookId], result.book)
     queryClient.setQueryData(["pages", bookId], result.pages)
     invalidateBookLists()
-    void queryClient.invalidateQueries({ queryKey: ["bookmarks", bookId] })
     void queryClient.invalidateQueries({ queryKey: ["progress", bookId] })
   }
 
@@ -148,10 +141,6 @@ export default function BookDetail() {
   const book = bookQuery.data
   const pages = pagesQuery.data ?? []
   const progress = progressQuery.data
-  const bookmarked = useMemo(
-    () => new Set((bookmarksQuery.data ?? []).map((bookmark) => bookmark.page)),
-    [bookmarksQuery.data],
-  )
   const currentPage = progress?.page ?? 0
   const chunkCount = Math.max(1, Math.ceil(pages.length / THUMBS_PER_PAGE))
   const safeThumbPage = Math.min(thumbPage, chunkCount - 1)
@@ -474,7 +463,6 @@ export default function BookDetail() {
                   mtime={book.mtime}
                   page={item}
                   active={item.index === currentPage}
-                  bookmarked={bookmarked.has(item.index)}
                   canDelete={pages.length > 1}
                   disabled={writePending}
                   onRename={openPageRename}
@@ -562,7 +550,7 @@ export default function BookDetail() {
           label="文件名"
           value={filenameInput}
           placeholder="新文件名.zip"
-          hint="只支持 .zip 或 .cbz；阅读进度与书签会保留。"
+          hint="只支持 .zip 或 .cbz；阅读进度会保留。"
           pending={bookRenameMutation.isPending}
           error={bookRenameError}
           onChange={setFilenameInput}
@@ -637,7 +625,6 @@ function PageThumb({
   mtime,
   page,
   active,
-  bookmarked,
   canDelete,
   disabled,
   onRename,
@@ -647,7 +634,6 @@ function PageThumb({
   mtime: number
   page: Page
   active: boolean
-  bookmarked: boolean
   canDelete: boolean
   disabled: boolean
   onRename: (page: Page) => void
@@ -675,6 +661,10 @@ function PageThumb({
   return (
     <div
       ref={rootRef}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        if (!disabled) setMenuOpen(true)
+      }}
       className={`group relative rounded-lg bg-transparent ring-1 transition ${
         active
           ? "ring-2 ring-amber-500"
@@ -697,14 +687,6 @@ function PageThumb({
         <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] tabular-nums text-white/90">
           {page.index + 1}
         </span>
-        {bookmarked && (
-          <span
-            className="absolute left-1 top-1 rounded bg-amber-400/90 px-1 py-0.5 text-[9px] text-black/80"
-            title="已加书签"
-          >
-            书签
-          </span>
-        )}
       </Link>
 
       <button
@@ -714,7 +696,9 @@ function PageThumb({
         aria-label={`第 ${page.index + 1} 页操作`}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-black/65 text-base leading-none text-white/90 transition hover:bg-black/80 disabled:cursor-wait disabled:opacity-50"
+        className={`absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-black/65 text-base leading-none text-white/90 transition hover:bg-black/80 disabled:cursor-wait disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus-visible:opacity-100 ${
+          menuOpen ? "sm:opacity-100" : ""
+        }`}
       >
         ⋯
       </button>

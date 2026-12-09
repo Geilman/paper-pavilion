@@ -28,6 +28,21 @@ type cachedArchive struct {
 	refs    int
 	lastUse time.Time
 	stale   bool
+
+	files    map[string]*zip.File
+	pageOnce sync.Once
+	pages    []model.Page
+	pageErr  error
+}
+
+func (a *cachedArchive) pageList() ([]model.Page, error) {
+	a.pageOnce.Do(func() {
+		a.pages, a.pageErr = listPages(a.zr.File)
+	})
+	if a.pageErr != nil {
+		return nil, a.pageErr
+	}
+	return append([]model.Page(nil), a.pages...), nil
 }
 
 // NewCache returns a cache holding at most max open archives.
@@ -46,7 +61,7 @@ func (c *Cache) ListPages(path string) ([]model.Page, error) {
 		return nil, err
 	}
 	defer c.release(a)
-	return listPages(a.zr.File)
+	return a.pageList()
 }
 
 // OpenEntry opens one entry by raw ZIP name. The returned reader keeps the
@@ -56,23 +71,21 @@ func (c *Cache) OpenEntry(path, rawName string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range a.zr.File {
-		if f.Name != rawName || f.FileInfo().IsDir() {
-			continue
-		}
-		if f.Flags&0x1 != 0 {
-			c.release(a)
-			return nil, ErrEncrypted
-		}
-		rc, err := f.Open()
-		if err != nil {
-			c.release(a)
-			return nil, err
-		}
-		return &cachedEntry{ReadCloser: rc, cache: c, archive: a}, nil
+	f, ok := a.files[rawName]
+	if !ok {
+		c.release(a)
+		return nil, ErrPageNotFound
 	}
-	c.release(a)
-	return nil, ErrPageNotFound
+	if f.Flags&0x1 != 0 {
+		c.release(a)
+		return nil, ErrEncrypted
+	}
+	rc, err := f.Open()
+	if err != nil {
+		c.release(a)
+		return nil, err
+	}
+	return &cachedEntry{ReadCloser: rc, cache: c, archive: a}, nil
 }
 
 // Invalidate closes and forgets the cached archive for path. An archive still
@@ -123,7 +136,15 @@ func (c *Cache) acquire(path string) (*cachedArchive, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &cachedArchive{zr: zr, mtime: mtime, size: size, refs: 1, lastUse: time.Now()}
+	files := make(map[string]*zip.File, len(zr.File))
+	for _, f := range zr.File {
+		if !f.FileInfo().IsDir() {
+			if _, exists := files[f.Name]; !exists {
+				files[f.Name] = f
+			}
+		}
+	}
+	a := &cachedArchive{zr: zr, mtime: mtime, size: size, refs: 1, lastUse: time.Now(), files: files}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()

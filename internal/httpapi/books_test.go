@@ -90,7 +90,7 @@ type bookJSON struct {
 
 func TestListBooksAppliesLibraryMetadata(t *testing.T) {
 	d := newTestDeps(t, `
-version: 1
+version: 2
 defaults:
   reading_direction: rtl
 books:

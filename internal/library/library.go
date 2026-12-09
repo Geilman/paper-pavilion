@@ -285,16 +285,24 @@ func (l *Library) SetDefaultDirection(dir string) error {
 
 func validDirection(dir string) bool { return dir == "rtl" || dir == "ltr" }
 
+const currentVersion = 2
+
 func newData() Data {
-	return Data{Version: 1, Defaults: Defaults{ReadingDirection: "rtl"}}
+	return Data{Version: currentVersion, Defaults: Defaults{ReadingDirection: "ltr"}}
 }
 
 func normalizeData(d *Data) {
-	if d.Version == 0 {
-		d.Version = 1
+	// Version 1 libraries used right-to-left as the built-in default. Treat
+	// that value as legacy unless a book overrides it, so upgrading changes
+	// the default direction without touching explicit per-book settings.
+	if d.Version < currentVersion && d.Defaults.ReadingDirection == "rtl" {
+		d.Defaults.ReadingDirection = "ltr"
+	}
+	if d.Version < currentVersion {
+		d.Version = currentVersion
 	}
 	if !validDirection(d.Defaults.ReadingDirection) {
-		d.Defaults.ReadingDirection = "rtl"
+		d.Defaults.ReadingDirection = "ltr"
 	}
 }
 
@@ -435,7 +443,7 @@ func Resolve(b model.Book, d Data) Resolved {
 		dir = d.Defaults.ReadingDirection
 	}
 	if !validDirection(dir) {
-		dir = "rtl"
+		dir = "ltr"
 	}
 
 	doubleCoverSingle := true

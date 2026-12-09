@@ -25,6 +25,7 @@ import (
 const (
 	defaultMaxBytes = 500 << 20
 	jpegQuality     = 82
+	renderSlots     = 4
 )
 
 // Cache stores derived JPEGs on disk with a byte budget.
@@ -46,7 +47,7 @@ func New(dir string) (*Cache, error) {
 	c := &Cache{
 		dir:      dir,
 		maxBytes: defaultMaxBytes,
-		sem:      make(chan struct{}, 2),
+		sem:      make(chan struct{}, renderSlots),
 		locks:    make(map[string]*sync.Mutex),
 	}
 	c.bytes = dirSize(dir)
@@ -210,6 +211,20 @@ func dirSize(dir string) int64 {
 	return total
 }
 
+// ServesOriginal reports whether the source image can be sent as-is for the
+// requested width. Re-encoding a page that is already at or below the target
+// width only burns CPU; the browser can downscale it just as well.
+func ServesOriginal(data []byte, width int) bool {
+	if width <= 0 || len(data) == 0 {
+		return false
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width <= 0 {
+		return false
+	}
+	return width >= cfg.Width
+}
+
 // RenderJPEG decodes an image, scales it to width pixels, and encodes JPEG.
 func RenderJPEG(r *bytes.Reader, width int) ([]byte, error) {
 	if width <= 0 || width > 4096 {
@@ -233,7 +248,13 @@ func RenderJPEG(r *bytes.Reader, width int) ([]byte, error) {
 
 	dst := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.CatmullRom.Scale(dst, dst.Bounds(), img, src, draw.Over, nil)
+	var scaler draw.Interpolator = draw.CatmullRom
+	if width <= 480 {
+		// Grid thumbnails are small enough that the cheaper filter is
+		// visually indistinguishable and considerably faster to generate.
+		scaler = draw.ApproxBiLinear
+	}
+	scaler.Scale(dst, dst.Bounds(), img, src, draw.Over, nil)
 
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: jpegQuality}); err != nil {

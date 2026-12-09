@@ -55,7 +55,7 @@ func TestUpdateBookMetadataClearsOverrides(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Title != "解析标题" || got.Author != "解析作者" || got.Rating != 0 || got.Direction != "rtl" {
+	if got.Title != "解析标题" || got.Author != "解析作者" || got.Rating != 0 || got.Direction != "ltr" {
 		t.Fatalf("cleared book = %+v", got)
 	}
 	if len(got.Tags) != 0 {

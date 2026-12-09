@@ -50,6 +50,22 @@ func TestRenderJPEGRejectsBadWidth(t *testing.T) {
 	}
 }
 
+func TestServesOriginalSkipsNeedlessResize(t *testing.T) {
+	data := pngBytes(t, 800, 1200)
+	if !ServesOriginal(data, 1600) {
+		t.Fatal("expected original for larger requested width")
+	}
+	if !ServesOriginal(data, 800) {
+		t.Fatal("expected original for equal requested width")
+	}
+	if ServesOriginal(data, 240) {
+		t.Fatal("expected resize for thumbnail width")
+	}
+	if ServesOriginal([]byte("not an image"), 1600) {
+		t.Fatal("expected false for undecodable data")
+	}
+}
+
 func TestCacheRendersOncePerKey(t *testing.T) {
 	c, err := New(t.TempDir())
 	if err != nil {

@@ -24,14 +24,40 @@ func TestOpenMissingCreatesDefaultsOnLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	snap := lib.Snapshot()
-	if snap.Version != 1 {
-		t.Fatalf("version = %d, want 1", snap.Version)
+	if snap.Version != currentVersion {
+		t.Fatalf("version = %d, want %d", snap.Version, currentVersion)
 	}
-	if snap.Defaults.ReadingDirection != "rtl" {
-		t.Fatalf("direction = %q, want rtl", snap.Defaults.ReadingDirection)
+	if snap.Defaults.ReadingDirection != "ltr" {
+		t.Fatalf("direction = %q, want ltr", snap.Defaults.ReadingDirection)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("Open should not create file, stat err = %v", err)
+	}
+}
+
+func TestLoadMigratesOldRightToLeftDefault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	writeLibraryYAML(t, path, `
+version: 1
+defaults:
+  reading_direction: rtl
+books:
+  "A.zip":
+    reading_direction: rtl
+`)
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := lib.Snapshot()
+	if snap.Version != currentVersion {
+		t.Fatalf("version = %d, want %d", snap.Version, currentVersion)
+	}
+	if snap.Defaults.ReadingDirection != "ltr" {
+		t.Fatalf("default direction = %q, want ltr", snap.Defaults.ReadingDirection)
+	}
+	if got := snap.Books["A.zip"].ReadingDirection; got != "rtl" {
+		t.Fatalf("per-book direction = %q, want rtl", got)
 	}
 }
 
@@ -249,8 +275,34 @@ func TestResolvePriority(t *testing.T) {
 	}
 
 	got = Resolve(model.Book{Filename: "z.zip"}, Data{})
-	if got.Direction != "rtl" || got.Title != "z" || got.Author != UnknownAuthor {
+	if got.Direction != "ltr" || got.Title != "z" || got.Author != UnknownAuthor {
 		t.Fatalf("resolved = %+v", got)
+	}
+}
+
+func TestSetDefaultDirectionAfterMigrationPersists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	writeLibraryYAML(t, path, `
+version: 1
+defaults:
+  reading_direction: rtl
+`)
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lib.Snapshot().Defaults.ReadingDirection; got != "ltr" {
+		t.Fatalf("migrated direction = %q, want ltr", got)
+	}
+	if err := lib.SetDefaultDirection("rtl"); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reopened.Snapshot().Defaults.ReadingDirection; got != "rtl" {
+		t.Fatalf("reopened direction = %q, want rtl", got)
 	}
 }
 
