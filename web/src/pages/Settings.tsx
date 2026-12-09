@@ -125,8 +125,7 @@ export default function Settings() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="font-serif text-2xl font-semibold tracking-wide">设置</h1>
-        <p className="mt-1 text-sm text-ink-soft">扫描书库、整理标签、配置 AI 元数据助手与账户访问。</p>
+        <p className="text-sm text-ink-soft">扫描书库、整理标签、配置 AI 元数据助手与账户访问。</p>
       </header>
 
       <section
