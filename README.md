@@ -39,6 +39,8 @@ docker compose up -d --build
 
 NAS Docker 里建容器时使用下面这组配置；`/library` 与 `/data` 都必须勾选读写，删除页、整本改名、回收站和新建封面都要写回漫画目录。
 
+镜像已经把端口、目录、时区、`PUID/PGID`、无密码访问与启动扫描写成默认环境变量。NAS 的「环境」页可以留空，只需要正确设置端口映射和两个目录挂载；要改用户或密码时再覆盖对应变量。
+
 | 项目 | 值 |
 | --- | --- |
 | 镜像 | `paper-pavilion:latest`（`linux/amd64`） |
@@ -49,6 +51,8 @@ NAS Docker 里建容器时使用下面这组配置；`/library` 与 `/data` 都�
 | 时区 | `TZ=Asia/Shanghai` |
 | 访问密码 | `AUTH_DISABLED=true`（内网无密码） |
 | 启动扫描 | `SCAN_ON_START=true` |
+
+镜像内默认 `AUTH_DISABLED=true`。要启用密码，必须同时设置 `AUTH_DISABLED=false` 和 `AUTH_PASSWORD`；显式 `AUTH_DISABLED=true` 的优先级高于密码。
 
 当前实例的删除 / 回收站已验证可用，前提是 `/library` 为读写挂载，且目录属主允许 `PUID:PGID` 创建文件。若仍报 `permission denied`：
 
