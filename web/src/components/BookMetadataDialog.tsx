@@ -7,9 +7,9 @@ import {
   type Book,
   type BookLanguage,
   type BookMetadataPatch,
-  type ReadingDirection,
 } from "../api/client"
 import { LANGUAGE_OPTIONS } from "../lib/languages"
+import { hasUncensoredMark } from "../lib/uncensored"
 import BookCoverPanel from "./BookCoverPanel"
 import { Dialog } from "./Dialog"
 
@@ -23,7 +23,7 @@ type EditForm = {
   volume: string
   summary: string
   language: BookLanguage
-  direction: ReadingDirection | ""
+  uncensored: boolean
   note: string
 }
 
@@ -46,11 +46,12 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
     volume: book.volume,
     summary: book.summary,
     language: book.language,
-    direction: book.directionOverride,
+    uncensored: book.uncensored,
     note: book.note,
   }))
   const [formError, setFormError] = useState<string | null>(null)
   const [coverOpen, setCoverOpen] = useState(false)
+  const autoUncensored = hasUncensoredMark(form.title.trim() || book.title || book.filename)
   const mutation = useMutation({
     mutationFn: (patch: BookMetadataPatch) => updateBookMetadata(book.id, patch),
     onSuccess: (updated) => {
@@ -78,7 +79,7 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
         volume: form.volume.trim(),
         summary: form.summary.trim(),
         language: form.language,
-        direction: form.direction,
+        uncensored: autoUncensored || form.uncensored,
         note: form.note.trim(),
       })
       onSaved?.(updated)
@@ -242,22 +243,24 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
               ))}
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="text-ink-soft">阅读方向</span>
-            <select
-              value={form.direction}
+          <label className="flex items-start gap-2.5 rounded-lg border border-ink/15 bg-paper px-3 py-2.5 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={autoUncensored || form.uncensored}
+              disabled={autoUncensored}
               onChange={(event) =>
-                setForm({
-                  ...form,
-                  direction: event.target.value as ReadingDirection | "",
-                })
+                setForm({ ...form, uncensored: event.target.checked })
               }
-              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-            >
-              <option value="">跟随书库默认</option>
-              <option value="rtl">从右向左</option>
-              <option value="ltr">从左向右</option>
-            </select>
+              className="mt-0.5 h-4 w-4 accent-seal"
+            />
+            <span>
+              <span className="text-ink">无修正</span>
+              <span className="ml-2 text-xs text-ink-soft">
+                {autoUncensored
+                  ? "标题含「无修正」，已自动开启"
+                  : "标题含「无修正」时会自动开启"}
+              </span>
+            </span>
           </label>
           <label className="block text-sm sm:col-span-2">
             <span className="text-ink-soft">备注</span>

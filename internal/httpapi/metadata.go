@@ -19,6 +19,7 @@ type metadataPatch struct {
 	Volume       *string   `json:"volume"`
 	Summary      *string   `json:"summary"`
 	Language     *string   `json:"language"`
+	Uncensored   *bool     `json:"uncensored"`
 	Direction    *string   `json:"direction"`
 	Note         *string   `json:"note"`
 }
@@ -91,6 +92,9 @@ func (d Deps) updateBookMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		if patch.Language != nil {
 			meta.Language = strings.TrimSpace(*patch.Language)
+		}
+		if patch.Uncensored != nil {
+			meta.Uncensored = *patch.Uncensored
 		}
 		if patch.Direction != nil {
 			meta.ReadingDirection = strings.TrimSpace(*patch.Direction)

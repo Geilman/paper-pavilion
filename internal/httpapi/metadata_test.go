@@ -63,6 +63,36 @@ func TestUpdateBookMetadataClearsOverrides(t *testing.T) {
 	}
 }
 
+func TestUpdateBookMetadataUncensored(t *testing.T) {
+	d := newTestDeps(t, "")
+	book := insertBook(t, d.Store, "A.zip", "普通标题", "作者", 1)
+	h := New(d)
+	path := "/api/books/" + itoa64(book.ID) + "/metadata"
+
+	rec := doJSON(t, h, http.MethodPatch, path, `{"uncensored":true}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var got bookJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Uncensored || !d.Library.Snapshot().Books["A.zip"].Uncensored {
+		t.Fatalf("uncensored not stored: %+v", got)
+	}
+
+	rec = doJSON(t, h, http.MethodPatch, path, `{"title":"标题 无修正","uncensored":false}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Uncensored {
+		t.Fatalf("title marker should force uncensored: %+v", got)
+	}
+}
+
 func TestUpdateBookMetadataRejectsInvalidValues(t *testing.T) {
 	d := newTestDeps(t, "")
 	book := insertBook(t, d.Store, "A.zip", "标题", "作者", 1)

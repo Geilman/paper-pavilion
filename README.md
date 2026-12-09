@@ -2,7 +2,7 @@
 
 运行在 NAS Docker 中的 ZIP 漫画库与阅读器。把漫画压缩包放进一个目录，纸间阁负责扫描、整理书目、记录阅读进度，并在浏览器里直接阅读。
 
-当前进度：**M5（书库管理与 AI 元数据助手）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 作者或系列分组 / 无封面列表、多选批量编辑、行内元数据编辑、服务端搜索与作者 / 标签 / 系列 / 语言 / 评分 / 完整度筛选排序、服务端分页、封面/分组视图可调每行 6 / 8 / 10 部）、书详情页（B5 封面、文件名可下载、浮动编辑窗、语言元数据、裁剪页面新建封面、AI 补全建议）、作者详情页、单页 / 双页 / 连续滚动阅读（默认从左向右）、阅读进度、深色模式、评分与元数据编辑、标签重命名 / 合并 / 删除、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
+当前进度：**M5（书库管理与 AI 元数据助手）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 作者或系列分组 / 无封面列表、多选批量编辑、行内元数据编辑、服务端搜索与作者 / 标签 / 系列 / 语言 / 评分 / 完整度筛选排序、服务端分页、封面/分组视图可调每行 6 / 8 / 10 部）、书详情页（B5 封面、文件名可下载、浮动编辑窗、语言与无修正元数据、裁剪页面新建封面、AI 补全建议、顶栏返回按钮）、作者详情页、单页 / 双页 / 连续滚动阅读（默认从左向右）、阅读进度、深色模式、评分与元数据编辑、标签重命名 / 合并 / 删除、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
 
 图片加载优化：ZIP 缓存内按条目名建索引、页列表只排一次；请求宽度不小于原图时直接返回原始字节，跳过解码与重编码；缩略图并发 4，小图使用更快的缩放算法；带版本参数的图片响应使用一年 immutable 缓存。
 
@@ -117,12 +117,13 @@ books:
     volume: "1"
     summary: 一句话简介
     language: zh
+    uncensored: true
     reading_direction: rtl
     cover: pages/001.jpg
     note: 手写备注
 ```
 
-- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`series`、`volume`、`summary`、`language`（`zh` / `en` / `ja`）、`reading_direction`、`cover`、`note` 可覆盖解析结果。
+- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`series`、`volume`、`summary`、`language`（`zh` / `en` / `ja`）、`uncensored`、`reading_direction`、`cover`、`note` 可覆盖解析结果。`uncensored: true` 标记无修正；标题含「无修正」或「無修正」时自动视为无修正。
 - 阅读方向优先级：书的 `reading_direction` > `defaults.reading_direction` > 内置 `ltr`。版本 1 的旧库如果只有全局 `rtl`、没有单本覆盖，载入时会迁移为 `ltr`；单本明确写了 `rtl` 的不变。
 - `authors` 下的 `english_name`、`japanese_name` 展示在作者详情页；`aliases` 把不同写法归到规范名。
 - 整本改名会同步移动 YAML 键；移入回收站时条目保留，永久删除时才移除。

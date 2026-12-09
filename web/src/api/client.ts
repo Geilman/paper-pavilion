@@ -18,6 +18,7 @@ export type Book = {
   series: string
   volume: string
   summary: string
+  uncensored: boolean
   note: string
   pageCount: number
   direction: ReadingDirection
@@ -239,6 +240,7 @@ export type BookMetadataPatch = {
   volume?: string
   summary?: string
   language?: BookLanguage
+  uncensored?: boolean
   direction?: ReadingDirection | ""
   note?: string
 }

@@ -85,6 +85,7 @@ type bookJSON struct {
 	PageCount    int      `json:"pageCount"`
 	Direction    string   `json:"direction"`
 	Language     string   `json:"language"`
+	Uncensored   bool     `json:"uncensored"`
 	Missing      bool     `json:"missing"`
 }
 

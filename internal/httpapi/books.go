@@ -28,6 +28,7 @@ type bookDTO struct {
 	Volume                string    `json:"volume"`
 	Summary               string    `json:"summary"`
 	Language              string    `json:"language"`
+	Uncensored            bool      `json:"uncensored"`
 	Note                  string    `json:"note"`
 	PageCount             int       `json:"pageCount"`
 	Direction             string    `json:"direction"`
@@ -58,6 +59,7 @@ func toBookDTO(r library.Resolved) bookDTO {
 		Volume:                r.Volume,
 		Summary:               r.Summary,
 		Language:              r.Language,
+		Uncensored:            r.Uncensored,
 		Note:                  r.Meta.Note,
 		PageCount:             r.Book.PageCount,
 		Direction:             r.Direction,

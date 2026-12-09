@@ -280,6 +280,25 @@ func TestResolvePriority(t *testing.T) {
 	}
 }
 
+func TestResolveUncensoredFromTitleOrMetadata(t *testing.T) {
+	got := Resolve(model.Book{Filename: "a.zip", ParsedTitle: "闪耀娘 无修正 Vol.4"}, Data{})
+	if !got.Uncensored {
+		t.Fatalf("title marker should enable uncensored: %+v", got)
+	}
+
+	got = Resolve(model.Book{Filename: "b.zip", ParsedTitle: "普通标题"}, Data{})
+	if got.Uncensored {
+		t.Fatalf("plain title should not enable uncensored: %+v", got)
+	}
+
+	got = Resolve(model.Book{Filename: "c.zip", ParsedTitle: "普通标题"}, Data{
+		Books: map[string]BookMeta{"c.zip": {Uncensored: true}},
+	})
+	if !got.Uncensored {
+		t.Fatalf("metadata flag should enable uncensored: %+v", got)
+	}
+}
+
 func TestSetDefaultDirectionAfterMigrationPersists(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "library.yaml")
 	writeLibraryYAML(t, path, `

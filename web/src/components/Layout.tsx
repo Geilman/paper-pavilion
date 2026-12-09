@@ -28,6 +28,12 @@ export default function Layout() {
     queryFn: fetchLibraryStats,
   })
   const isHome = location.pathname === "/"
+  const isBookDetail = /^\/books\/\d+\/?$/.test(location.pathname)
+
+  const goBack = () => {
+    if (location.key === "default") navigate("/")
+    else navigate(-1)
+  }
 
   const changeView = (next: AllBooksView) => {
     setView(next)
@@ -41,22 +47,42 @@ export default function Layout() {
     <div className="min-h-dvh overflow-x-clip bg-paper text-ink">
       <div className="mx-auto w-full max-w-[1380px] px-4 pb-16 pt-6 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-          <div className="flex min-w-0 items-baseline gap-3">
-            <Link
-              to="/"
-              className="shrink-0 font-serif text-2xl font-semibold tracking-[0.06em] text-ink"
+          {isBookDetail ? (
+            <button
+              type="button"
+              onClick={goBack}
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-ink/15 bg-paper-deep px-4 text-[13px] text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10"
             >
-              纸间阁
-            </Link>
-            <span className="h-3.5 w-px shrink-0 bg-ink/15" aria-hidden="true" />
-            <span className="truncate text-[13px] tabular-nums text-ink-soft">
-              {statsQuery.isPending
-                ? "正在读取书库…"
-                : statsQuery.isError
-                  ? "书库读取失败"
-                  : `共 ${statsQuery.data ?? 0} 部漫画`}
-            </span>
-          </div>
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="M19 12H5M11 18l-6-6 6-6" />
+              </svg>
+              返回
+            </button>
+          ) : (
+            <div className="flex min-w-0 items-baseline gap-3">
+              <Link
+                to="/"
+                className="shrink-0 font-serif text-2xl font-semibold tracking-[0.06em] text-ink"
+              >
+                纸间阁
+              </Link>
+              <span className="h-3.5 w-px shrink-0 bg-ink/15" aria-hidden="true" />
+              <span className="truncate text-[13px] tabular-nums text-ink-soft">
+                {statsQuery.isPending
+                  ? "正在读取书库…"
+                  : statsQuery.isError
+                    ? "书库读取失败"
+                    : `共 ${statsQuery.data ?? 0} 部漫画`}
+              </span>
+            </div>
+          )}
 
           <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto">
             {isHome && (

@@ -375,6 +375,7 @@ export default function BookDetail() {
           <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
             <InfoRow label="语言" value={languageLabel(book.language)} />
+            <InfoRow label="无修正" value={book.uncensored ? "是" : "否"} />
             {book.series && <InfoRow label="系列" value={book.series} />}
             {book.volume && <InfoRow label="卷号" value={book.volume} />}
             <InfoRow label="文件大小" value={formatBytes(book.size)} />

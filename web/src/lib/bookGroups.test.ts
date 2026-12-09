@@ -22,6 +22,7 @@ function book(overrides: Partial<Book>): Book {
     series: "",
     volume: "",
     summary: "",
+    uncensored: false,
     note: "",
     pageCount: 10,
     direction: "rtl",

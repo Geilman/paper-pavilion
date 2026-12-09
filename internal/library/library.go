@@ -34,6 +34,7 @@ type BookMeta struct {
 	Volume                string         `yaml:"volume,omitempty"`
 	Summary               string         `yaml:"summary,omitempty"`
 	Language              string         `yaml:"language,omitempty"`
+	Uncensored            bool           `yaml:"uncensored,omitempty"`
 	ReadingDirection      string         `yaml:"reading_direction,omitempty"`
 	Cover                 string         `yaml:"cover,omitempty"`
 	Note                  string         `yaml:"note,omitempty"`
@@ -416,6 +417,7 @@ type Resolved struct {
 	Volume                string
 	Summary               string
 	Language              string
+	Uncensored            bool
 	Direction             string
 	DoublePageCoverSingle bool
 }
@@ -461,9 +463,16 @@ func Resolve(b model.Book, d Data) Resolved {
 		Volume:                strings.TrimSpace(meta.Volume),
 		Summary:               strings.TrimSpace(meta.Summary),
 		Language:              strings.TrimSpace(meta.Language),
+		Uncensored:            meta.Uncensored || HasUncensoredMark(title),
 		Direction:             dir,
 		DoublePageCoverSingle: doubleCoverSingle,
 	}
+}
+
+// HasUncensoredMark reports whether a title carries the uncensored marker.
+// Both simplified and traditional spellings are accepted.
+func HasUncensoredMark(title string) bool {
+	return strings.Contains(title, "无修正") || strings.Contains(title, "無修正")
 }
 
 // CanonicalAuthor maps an alias to its canonical author name.
@@ -535,6 +544,7 @@ func cloneBookMeta(m BookMeta) BookMeta {
 		Volume:           m.Volume,
 		Summary:          m.Summary,
 		Language:         m.Language,
+		Uncensored:       m.Uncensored,
 		ReadingDirection: m.ReadingDirection,
 		Cover:            m.Cover,
 		Note:             m.Note,
