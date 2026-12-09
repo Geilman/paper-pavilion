@@ -2,12 +2,16 @@
 import { afterEach, describe, expect, it } from "vitest"
 import {
   ALL_BOOKS_VIEW_KEY,
+  LIBRARY_COLS_KEY,
   THUMB_COLS_KEY,
   parseAllBooksView,
+  parseLibraryCols,
   parseThumbCols,
   readAllBooksView,
+  readLibraryCols,
   readThumbCols,
   saveAllBooksView,
+  saveLibraryCols,
   saveThumbCols,
 } from "./prefs"
 
@@ -27,6 +31,16 @@ describe("parseThumbCols", () => {
     expect(parseThumbCols("")).toBe(8)
     expect(parseThumbCols("7")).toBe(8)
     expect(parseThumbCols("many")).toBe(8)
+  })
+})
+
+describe("parseLibraryCols", () => {
+  it("接受 6 / 8 / 10，其余回退 6", () => {
+    expect(parseLibraryCols("6")).toBe(6)
+    expect(parseLibraryCols("8")).toBe(8)
+    expect(parseLibraryCols("10")).toBe(10)
+    expect(parseLibraryCols(null)).toBe(6)
+    expect(parseLibraryCols("7")).toBe(6)
   })
 })
 
@@ -57,10 +71,19 @@ describe("persisted preferences", () => {
     expect(readAllBooksView()).toBe("group")
   })
 
+  it("封面每行数量读写", () => {
+    expect(readLibraryCols()).toBe(6)
+    saveLibraryCols(10)
+    expect(window.localStorage.getItem(LIBRARY_COLS_KEY)).toBe("10")
+    expect(readLibraryCols()).toBe(10)
+  })
+
   it("存储里的非法值回退默认", () => {
     window.localStorage.setItem(THUMB_COLS_KEY, "99")
     window.localStorage.setItem(ALL_BOOKS_VIEW_KEY, "table")
+    window.localStorage.setItem(LIBRARY_COLS_KEY, "12")
     expect(readThumbCols()).toBe(8)
     expect(readAllBooksView()).toBe("grid")
+    expect(readLibraryCols()).toBe(6)
   })
 })

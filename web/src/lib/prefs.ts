@@ -1,9 +1,11 @@
 export const THUMB_COLS_KEY = "paper-pavilion:thumb-cols"
 export const ALL_BOOKS_VIEW_KEY = "paper-pavilion:all-books-view"
+export const LIBRARY_COLS_KEY = "paper-pavilion:library-cols"
 
 export type ThumbCols = 6 | 8 | 10
 export const THUMB_COL_OPTIONS: readonly ThumbCols[] = [6, 8, 10]
 export const DEFAULT_THUMB_COLS: ThumbCols = 8
+export const DEFAULT_LIBRARY_COLS: ThumbCols = 6
 
 export type AllBooksView = "grid" | "group" | "list"
 export const DEFAULT_ALL_BOOKS_VIEW: AllBooksView = "grid"
@@ -11,6 +13,11 @@ export const DEFAULT_ALL_BOOKS_VIEW: AllBooksView = "grid"
 export function parseThumbCols(raw: string | null | undefined): ThumbCols {
   const value = Number(raw)
   return value === 6 || value === 8 || value === 10 ? value : DEFAULT_THUMB_COLS
+}
+
+export function parseLibraryCols(raw: string | null | undefined): ThumbCols {
+  const value = Number(raw)
+  return value === 6 || value === 8 || value === 10 ? value : DEFAULT_LIBRARY_COLS
 }
 
 export function parseAllBooksView(raw: string | null | undefined): AllBooksView {
@@ -29,6 +36,22 @@ export function readThumbCols(): ThumbCols {
 export function saveThumbCols(cols: ThumbCols) {
   try {
     window.localStorage.setItem(THUMB_COLS_KEY, String(cols))
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
+
+export function readLibraryCols(): ThumbCols {
+  try {
+    return parseLibraryCols(window.localStorage.getItem(LIBRARY_COLS_KEY))
+  } catch {
+    return DEFAULT_LIBRARY_COLS
+  }
+}
+
+export function saveLibraryCols(cols: ThumbCols) {
+  try {
+    window.localStorage.setItem(LIBRARY_COLS_KEY, String(cols))
   } catch {
     // Persisting is best-effort; the current selection still applies.
   }

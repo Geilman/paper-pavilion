@@ -13,6 +13,14 @@ import {
   type GroupSortKey,
 } from "../lib/bookGroups"
 import type { BooksOutletContext } from "../lib/layout"
+import { libraryGridClass } from "../lib/libraryGrid"
+import {
+  DEFAULT_LIBRARY_COLS,
+  parseLibraryCols,
+  readLibraryCols,
+  saveLibraryCols,
+  type ThumbCols,
+} from "../lib/prefs"
 import {
   ALL_FILTER,
   EMPTY_BOOK_FILTERS,
@@ -58,6 +66,10 @@ const GROUP_SORT_OPTIONS: { value: GroupSortKey; label: string }[] = [
   { value: "count", label: "作者作品数 ↓" },
 ]
 
+const LIBRARY_COLUMN_OPTIONS: { value: string; label: string }[] = [6, 8, 10].map(
+  (cols) => ({ value: String(cols), label: `每行 ${cols} 部` }),
+)
+
 const SORT_LABELS: Record<SortKey, string> = {
   title: "标题",
   author: "作者",
@@ -74,6 +86,7 @@ export default function AllBooks() {
   const searchRef = useRef<HTMLInputElement | null>(null)
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
   const [groupSort, setGroupSort] = useState<GroupSort>(DEFAULT_GROUP_SORT)
+  const [libraryCols, setLibraryCols] = useState<ThumbCols>(readLibraryCols)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
   const [page, setPage] = useState(1)
   const [debouncedQuery, setDebouncedQuery] = useState(query)
@@ -221,6 +234,11 @@ export default function AllBooks() {
     }
     setSort(parseSortValue(value))
   }
+  const changeLibraryCols = (value: string) => {
+    const cols = parseLibraryCols(value)
+    setLibraryCols(cols)
+    saveLibraryCols(cols)
+  }
 
   const clearFilters = () => {
     setFilters(EMPTY_BOOK_FILTERS)
@@ -310,6 +328,18 @@ export default function AllBooks() {
             onChange={changeSortMenu}
             options={sortMenuOptions}
           />
+
+          {view !== "list" && (
+            <div className="hidden sm:block">
+              <Dropdown
+                label="每行显示数量"
+                value={String(libraryCols)}
+                active={libraryCols !== DEFAULT_LIBRARY_COLS}
+                onChange={changeLibraryCols}
+                options={LIBRARY_COLUMN_OPTIONS}
+              />
+            </div>
+          )}
 
           <button
             type="button"
@@ -423,6 +453,7 @@ export default function AllBooks() {
               groups={groups}
               expanded={expandedAuthors}
               filteredAuthor={filters.author}
+              columns={libraryCols}
               onToggle={toggleAuthor}
               onToggleAll={toggleAllAuthors}
               onOnlyAuthor={onlyAuthor}
@@ -435,7 +466,9 @@ export default function AllBooks() {
               onEdit={setEditingBook}
             />
           ) : (
-            <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div
+              className={`grid ${libraryGridClass(libraryCols)} gap-x-3.5 gap-y-[18px] sm:gap-x-[22px] sm:gap-y-[30px]`}
+            >
               {books.map((book) => (
                 <BookCard key={book.id} book={book} />
               ))}

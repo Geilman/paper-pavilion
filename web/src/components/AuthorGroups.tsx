@@ -2,6 +2,8 @@ import { Link } from "react-router-dom"
 import { coverUrl, type Book } from "../api/client"
 import { authorPath } from "../lib/authors"
 import type { AuthorGroup, PreferenceLevel } from "../lib/bookGroups"
+import { libraryGridClass } from "../lib/libraryGrid"
+import type { ThumbCols } from "../lib/prefs"
 import BookCard from "./BookCard"
 
 const PREFERENCE: Record<
@@ -30,6 +32,7 @@ type AuthorGroupsProps = {
   groups: AuthorGroup[]
   expanded: Set<string>
   filteredAuthor: string
+  columns: ThumbCols
   onToggle: (name: string) => void
   onToggleAll: () => void
   onOnlyAuthor: (name: string) => void
@@ -39,6 +42,7 @@ export default function AuthorGroups({
   groups,
   expanded,
   filteredAuthor,
+  columns,
   onToggle,
   onToggleAll,
   onOnlyAuthor,
@@ -69,6 +73,7 @@ export default function AuthorGroups({
             index={index}
             expanded={expanded.has(group.name)}
             filteredAuthor={filteredAuthor}
+            columns={columns}
             onToggle={() => onToggle(group.name)}
             onOnlyAuthor={() => onOnlyAuthor(group.name)}
           />
@@ -83,6 +88,7 @@ function AuthorGroupRow({
   index,
   expanded,
   filteredAuthor,
+  columns,
   onToggle,
   onOnlyAuthor,
 }: {
@@ -90,6 +96,7 @@ function AuthorGroupRow({
   index: number
   expanded: boolean
   filteredAuthor: string
+  columns: ThumbCols
   onToggle: () => void
   onOnlyAuthor: () => void
 }) {
@@ -187,7 +194,7 @@ function AuthorGroupRow({
       {expanded && (
         <div
           id={contentId}
-          className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] pb-5 pt-3 sm:grid-cols-4 sm:gap-x-5 sm:pl-9 md:grid-cols-5 xl:grid-cols-6"
+          className={`grid ${libraryGridClass(columns)} gap-x-3.5 gap-y-[18px] pb-5 pt-3 sm:gap-x-5 sm:pl-9`}
         >
           {group.books.map((book) => (
             <BookCard key={book.id} book={book} />
