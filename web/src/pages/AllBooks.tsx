@@ -338,7 +338,7 @@ export default function AllBooks() {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-ink/15 bg-paper-deep px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
+      <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[26px] border border-ink/15 bg-paper-deep px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <AuthorPicker
             authors={authors}
