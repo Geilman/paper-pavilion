@@ -18,6 +18,21 @@ docker compose up -d --build
 - `./data` 存数据库与缓存，挂载到容器 `/data`。
 - 两个目录都需要读写权限：页改写、整本改名与回收站都会写回漫画目录。
 
+## 目标设备
+
+以一台四盘位 NAS 为部署目标，镜像按 `linux/amd64` 构建：
+
+| 项目 | 规格 |
+| --- | --- |
+| 机型 | Z4 四盘位 NAS |
+| CPU | Intel Celeron J4125，4 核 2.7 GHz |
+| 核显 | Intel UHD Graphics 600 |
+| 内存 | 8 GB DDR4 2400 MHz |
+| 系统盘 | 16 GB eMMC 5.1 |
+| 存储 | 3.5 英寸 SATA 3.0 ×4，M.2 NVMe ×1 |
+| 网络 | 2.5GbE RJ-45 ×2 |
+| 架构 | `linux/amd64` |
+
 ## 本地开发
 
 依赖 Go 1.27+、Node.js 22+。
