@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { coverUrl, type Book } from "../api/client"
 import { formatCompactDate, gradientFor, initialOf } from "../lib/utils"
 
@@ -17,12 +17,14 @@ export function RatingStars({ rating }: { rating: number }) {
 }
 
 export default function BookCard({ book }: { book: Book }) {
+  const location = useLocation()
   const label = book.title || book.filename
   const { from, to } = gradientFor(label)
 
   return (
     <Link
       to={`/books/${book.id}`}
+      state={{ from: `${location.pathname}${location.search}` }}
       className="group block min-w-0 outline-none"
       aria-label={`查看 ${label}`}
     >

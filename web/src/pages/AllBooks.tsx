@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { Link, useOutletContext, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useOutletContext, useSearchParams } from "react-router-dom"
 import { ApiError, fetchBookPage, fetchBooks, type Book } from "../api/client"
 import AuthorGroups from "../components/AuthorGroups"
 import BatchEditDialog from "../components/BatchEditDialog"
@@ -1237,6 +1237,7 @@ function BookRow({
   selected: boolean
   onToggle: (id: number) => void
 }) {
+  const location = useLocation()
   const label = book.title || book.filename || "未命名"
   return (
     <tr
@@ -1256,6 +1257,7 @@ function BookRow({
       <th scope="row" className="max-w-0 px-3 py-2.5 text-left font-normal">
         <Link
           to={`/books/${book.id}`}
+          state={{ from: `${location.pathname}${location.search}` }}
           title={`${label} · ${book.filename}`}
           className="block truncate font-medium text-ink"
         >

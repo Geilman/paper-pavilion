@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import {
   ApiError,
-  coverUrl,
   deletePage,
   downloadUrl,
   fetchBook,
@@ -29,7 +28,7 @@ import {
 } from "../lib/prefs"
 import { authorPath } from "../lib/authors"
 import { languageLabel } from "../lib/languages"
-import { formatBytes, formatDate, initialOf } from "../lib/utils"
+import { formatBytes, formatDate } from "../lib/utils"
 import {
   pageBaseName,
   validateBookFilename,
@@ -129,14 +128,7 @@ export default function BookDetail() {
   const [aiOpen, setAiOpen] = useState(false)
   const [trashOpen, setTrashOpen] = useState(false)
   const [trashError, setTrashError] = useState<string | null>(null)
-  const [coverLoaded, setCoverLoaded] = useState(false)
-  const [coverFailed, setCoverFailed] = useState(false)
   const gridRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    setCoverLoaded(false)
-    setCoverFailed(false)
-  }, [bookId])
 
   const book = bookQuery.data
   const pages = pagesQuery.data ?? []
@@ -252,7 +244,6 @@ export default function BookDetail() {
   if (!book) return <DetailError message="漫画详情加载失败" />
 
   const title = book.title || book.filename
-  const coverVisible = coverLoaded && !coverFailed
 
   const goToThumbPage = (next: number) => {
     setThumbPage(Math.max(0, Math.min(chunkCount - 1, next)))
@@ -266,33 +257,7 @@ export default function BookDetail() {
 
   return (
     <div className="space-y-8">
-      <section className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="space-y-3">
-          <div
-            className={`relative aspect-[182/257] overflow-hidden rounded-xl shadow-lg ring-1 ring-ink/15 ${
-              coverVisible ? "bg-transparent" : "bg-paper-deep/40"
-            }`}
-          >
-            {!coverVisible && (
-              <span className="absolute inset-0 flex items-center justify-center font-serif text-6xl text-ink-soft/60">
-                {initialOf(title)}
-              </span>
-            )}
-            {!coverFailed && (
-              <img
-                src={coverUrl(bookId, 480, book.mtime)}
-                alt={`${title} 封面`}
-                className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${
-                  coverLoaded ? "opacity-100" : "opacity-0"
-                }`}
-                onLoad={() => setCoverLoaded(true)}
-                onError={() => setCoverFailed(true)}
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="min-w-0">
+      <section className="min-w-0">
           <h1 className="break-words font-serif text-2xl font-semibold leading-tight sm:text-3xl">
             {title}
           </h1>
@@ -398,7 +363,6 @@ export default function BookDetail() {
             {book.note && <InfoRow label="备注" value={book.note} />}
           </dl>
 
-        </div>
       </section>
 
       <section ref={gridRef} aria-labelledby="pages-heading" className="scroll-mt-20">

@@ -32,8 +32,13 @@ export default function Layout() {
   const isBookDetail = detailMatch !== null
 
   const goBack = () => {
-    if (detailMatch) navigate(`/books/${detailMatch[1]}/read`)
-    else navigate("/")
+    const from = (location.state as { from?: unknown } | null)?.from
+    const target = typeof from === "string" ? from : ""
+    if (target && target !== location.pathname && !target.startsWith("/books/")) {
+      navigate(target)
+      return
+    }
+    navigate("/")
   }
 
   const changeView = (next: AllBooksView) => {
