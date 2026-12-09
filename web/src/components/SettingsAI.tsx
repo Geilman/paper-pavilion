@@ -5,7 +5,6 @@ import {
   fetchAiSettings,
   saveAiSettings,
   testAiSettings,
-  type AiProvider,
   type AiSettingsInput,
 } from "../api/client"
 
@@ -15,7 +14,6 @@ function messageOf(error: unknown, fallback: string): string {
 
 type Form = {
   enabled: boolean
-  provider: AiProvider
   baseUrl: string
   model: string
   apiKey: string
@@ -25,9 +23,8 @@ type Form = {
 
 const EMPTY_FORM: Form = {
   enabled: false,
-  provider: "openai",
-  baseUrl: "",
-  model: "",
+  baseUrl: "https://api.deepseek.com",
+  model: "deepseek-chat",
   apiKey: "",
   clearApiKey: false,
   sources: [],
@@ -46,7 +43,6 @@ export default function SettingsAI() {
     if (!settings) return
     setForm({
       enabled: settings.enabled,
-      provider: settings.provider,
       baseUrl: settings.baseUrl,
       model: settings.model,
       apiKey: "",
@@ -57,7 +53,6 @@ export default function SettingsAI() {
 
   const input = (): AiSettingsInput => ({
     enabled: form.enabled,
-    provider: form.provider,
     baseUrl: form.baseUrl.trim(),
     model: form.model.trim(),
     apiKey: form.apiKey.trim() || undefined,
@@ -111,7 +106,7 @@ export default function SettingsAI() {
             AI 元数据助手
           </h2>
           <p className="mt-1 max-w-2xl text-xs text-ink-soft">
-            使用 OpenAI 兼容接口或 Anthropic 模型，结合 Bangumi / AniList 的公开资料生成补全建议。
+            使用 DeepSeek（中国区）结合 Bangumi / AniList 的公开资料生成补全建议。
             建议只在书详情页逐项确认后写入，不会自动修改元数据。
           </p>
         </div>
@@ -138,39 +133,26 @@ export default function SettingsAI() {
         <div className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="text-ink-soft">接口协议</span>
-              <select
-                value={form.provider}
-                onChange={(event) =>
-                  setForm({ ...form, provider: event.target.value as AiProvider })
-                }
-                className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-              >
-                <option value="openai">OpenAI 兼容（OpenAI、DeepSeek、Ollama 等）</option>
-                <option value="anthropic">Anthropic Messages API</option>
-              </select>
-            </label>
-            <label className="block text-sm">
               <span className="text-ink-soft">模型</span>
               <input
                 value={form.model}
                 onChange={(event) => setForm({ ...form, model: event.target.value })}
-                placeholder="例如：gpt-4.1-mini / claude-sonnet-5-5"
+                placeholder="deepseek-chat"
                 className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
               />
             </label>
-            <label className="block text-sm sm:col-span-2">
+            <label className="block text-sm">
               <span className="text-ink-soft">API 地址</span>
               <input
                 value={form.baseUrl}
                 onChange={(event) => setForm({ ...form, baseUrl: event.target.value })}
-                placeholder="https://api.openai.com/v1"
+                placeholder="https://api.deepseek.com"
                 className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
               />
             </label>
             <label className="block text-sm sm:col-span-2">
               <span className="text-ink-soft">
-                API Key{settings?.hasApiKey && !form.clearApiKey ? "（已保存，留空保持不变）" : ""}
+                DeepSeek API Key{settings?.hasApiKey && !form.clearApiKey ? "（已保存，留空保持不变）" : ""}
               </span>
               <input
                 type="password"

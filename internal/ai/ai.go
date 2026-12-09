@@ -22,18 +22,16 @@ const (
 )
 
 const (
-	ProviderOpenAI    = "openai"
-	ProviderAnthropic = "anthropic"
+	defaultDeepSeekURL   = "https://api.deepseek.com"
+	defaultDeepSeekModel = "deepseek-chat"
 )
 
 var (
-	ErrDisabled         = errors.New("ai disabled")
-	ErrInvalidSettings  = errors.New("invalid ai settings")
-	ErrRequestFailed    = errors.New("ai request failed")
-	ErrInvalidResponse  = errors.New("ai invalid response")
-	DefaultSourceIDs    = []string{"bangumi", "anilist"}
-	defaultOpenAIURL    = "https://api.openai.com/v1"
-	defaultAnthropicURL = "https://api.anthropic.com"
+	ErrDisabled        = errors.New("ai disabled")
+	ErrInvalidSettings = errors.New("invalid ai settings")
+	ErrRequestFailed   = errors.New("ai request failed")
+	ErrInvalidResponse = errors.New("ai invalid response")
+	DefaultSourceIDs   = []string{"bangumi", "anilist"}
 )
 
 // SettingsStore persists the AI settings JSON. Load must report false when the
@@ -44,12 +42,11 @@ type SettingsStore interface {
 }
 
 type Settings struct {
-	Enabled  bool     `json:"enabled"`
-	Provider string   `json:"provider"`
-	BaseURL  string   `json:"baseUrl"`
-	Model    string   `json:"model"`
-	APIKey   string   `json:"apiKey"`
-	Sources  []string `json:"sources"`
+	Enabled bool     `json:"enabled"`
+	BaseURL string   `json:"baseUrl"`
+	Model   string   `json:"model"`
+	APIKey  string   `json:"apiKey"`
+	Sources []string `json:"sources"`
 }
 
 type SourceOption struct {
@@ -59,7 +56,6 @@ type SourceOption struct {
 
 type PublicSettings struct {
 	Enabled       bool           `json:"enabled"`
-	Provider      string         `json:"provider"`
 	BaseURL       string         `json:"baseUrl"`
 	Model         string         `json:"model"`
 	HasAPIKey     bool           `json:"hasApiKey"`
@@ -69,7 +65,6 @@ type PublicSettings struct {
 
 type SettingsInput struct {
 	Enabled     bool     `json:"enabled"`
-	Provider    string   `json:"provider"`
 	BaseURL     string   `json:"baseUrl"`
 	Model       string   `json:"model"`
 	APIKey      string   `json:"apiKey"`
@@ -117,9 +112,9 @@ func New(store SettingsStore) *Manager {
 
 func DefaultSettings() Settings {
 	return Settings{
-		Provider: ProviderOpenAI,
-		BaseURL:  defaultOpenAIURL,
-		Sources:  append([]string(nil), DefaultSourceIDs...),
+		BaseURL: defaultDeepSeekURL,
+		Model:   defaultDeepSeekModel,
+		Sources: append([]string(nil), DefaultSourceIDs...),
 	}
 }
 
@@ -153,12 +148,11 @@ func (m *Manager) Save(ctx context.Context, input SettingsInput) (PublicSettings
 		return PublicSettings{}, err
 	}
 	next := Settings{
-		Enabled:  input.Enabled,
-		Provider: strings.ToLower(strings.TrimSpace(input.Provider)),
-		BaseURL:  strings.TrimSpace(input.BaseURL),
-		Model:    strings.TrimSpace(input.Model),
-		APIKey:   current.APIKey,
-		Sources:  normalizeSources(input.Sources),
+		Enabled: input.Enabled,
+		BaseURL: strings.TrimSpace(input.BaseURL),
+		Model:   strings.TrimSpace(input.Model),
+		APIKey:  current.APIKey,
+		Sources: normalizeSources(input.Sources),
 	}
 	if !input.ClearAPIKey && strings.TrimSpace(input.APIKey) != "" {
 		next.APIKey = strings.TrimSpace(input.APIKey)
@@ -166,11 +160,11 @@ func (m *Manager) Save(ctx context.Context, input SettingsInput) (PublicSettings
 	if input.ClearAPIKey {
 		next.APIKey = ""
 	}
-	if next.Provider == "" {
-		next.Provider = settingsOrDefault(current).Provider
-	}
 	if next.BaseURL == "" {
-		next.BaseURL = defaultBaseURL(next.Provider)
+		next.BaseURL = defaultDeepSeekURL
+	}
+	if next.Model == "" {
+		next.Model = defaultDeepSeekModel
 	}
 	if len(next.Sources) == 0 {
 		next.Sources = append([]string(nil), DefaultSourceIDs...)
@@ -194,12 +188,11 @@ func (m *Manager) Test(ctx context.Context, input SettingsInput) (TestResult, er
 		return TestResult{}, err
 	}
 	settings := Settings{
-		Enabled:  input.Enabled,
-		Provider: strings.ToLower(strings.TrimSpace(input.Provider)),
-		BaseURL:  strings.TrimSpace(input.BaseURL),
-		Model:    strings.TrimSpace(input.Model),
-		APIKey:   current.APIKey,
-		Sources:  normalizeSources(input.Sources),
+		Enabled: input.Enabled,
+		BaseURL: strings.TrimSpace(input.BaseURL),
+		Model:   strings.TrimSpace(input.Model),
+		APIKey:  current.APIKey,
+		Sources: normalizeSources(input.Sources),
 	}
 	if !input.ClearAPIKey && strings.TrimSpace(input.APIKey) != "" {
 		settings.APIKey = strings.TrimSpace(input.APIKey)
@@ -207,11 +200,11 @@ func (m *Manager) Test(ctx context.Context, input SettingsInput) (TestResult, er
 	if input.ClearAPIKey {
 		settings.APIKey = ""
 	}
-	if settings.Provider == "" {
-		settings.Provider = current.Provider
-	}
 	if settings.BaseURL == "" {
-		settings.BaseURL = defaultBaseURL(settings.Provider)
+		settings.BaseURL = defaultDeepSeekURL
+	}
+	if settings.Model == "" {
+		settings.Model = defaultDeepSeekModel
 	}
 	if err := validate(settings); err != nil {
 		return TestResult{}, err
@@ -269,7 +262,6 @@ func publicSettings(settings Settings) PublicSettings {
 	}
 	return PublicSettings{
 		Enabled:   settings.Enabled,
-		Provider:  settings.Provider,
 		BaseURL:   settings.BaseURL,
 		Model:     settings.Model,
 		HasAPIKey: settings.APIKey != "",
@@ -282,31 +274,16 @@ func publicSettings(settings Settings) PublicSettings {
 }
 
 func normalizeSettings(settings *Settings) {
-	settings.Provider = strings.ToLower(strings.TrimSpace(settings.Provider))
-	if settings.Provider == "" {
-		settings.Provider = ProviderOpenAI
-	}
 	if settings.BaseURL == "" {
-		settings.BaseURL = defaultBaseURL(settings.Provider)
+		settings.BaseURL = defaultDeepSeekURL
+	}
+	if settings.Model == "" {
+		settings.Model = defaultDeepSeekModel
 	}
 	settings.Sources = normalizeSources(settings.Sources)
 	if len(settings.Sources) == 0 {
 		settings.Sources = append([]string(nil), DefaultSourceIDs...)
 	}
-}
-
-func settingsOrDefault(settings Settings) Settings {
-	if settings.Provider != "" {
-		return settings
-	}
-	return DefaultSettings()
-}
-
-func defaultBaseURL(provider string) string {
-	if provider == ProviderAnthropic {
-		return defaultAnthropicURL
-	}
-	return defaultOpenAIURL
 }
 
 func normalizeSources(sources []string) []string {
@@ -333,9 +310,6 @@ func validSource(source string) bool {
 }
 
 func validate(settings Settings) error {
-	if settings.Provider != ProviderOpenAI && settings.Provider != ProviderAnthropic {
-		return fmt.Errorf("%w: 不支持的 AI 接口类型", ErrInvalidSettings)
-	}
 	parsed, err := url.Parse(settings.BaseURL)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return fmt.Errorf("%w: 接口地址无效", ErrInvalidSettings)
@@ -343,46 +317,27 @@ func validate(settings Settings) error {
 	if settings.Enabled && strings.TrimSpace(settings.Model) == "" {
 		return fmt.Errorf("%w: 请填写模型名称", ErrInvalidSettings)
 	}
+	if settings.Enabled && strings.TrimSpace(settings.APIKey) == "" {
+		return fmt.Errorf("%w: 请填写 DeepSeek API Key", ErrInvalidSettings)
+	}
 	return nil
 }
 
 func (m *Manager) chat(ctx context.Context, settings Settings, prompt string, maxTokens int) (string, error) {
-	var (
-		endpoint string
-		body     any
-		headers  = map[string]string{"Content-Type": "application/json"}
-	)
-	switch settings.Provider {
-	case ProviderAnthropic:
-		endpoint = anthropicEndpoint(settings.BaseURL)
-		headers["anthropic-version"] = "2023-06-01"
-		if settings.APIKey != "" {
-			headers["x-api-key"] = settings.APIKey
-		}
-		body = map[string]any{
-			"model":      settings.Model,
-			"max_tokens": maxTokens,
-			"system":     systemPrompt,
-			"messages": []map[string]string{
-				{"role": "user", "content": prompt},
-			},
-		}
-	default:
-		endpoint = strings.TrimRight(settings.BaseURL, "/") + "/chat/completions"
-		if settings.APIKey != "" {
-			headers["Authorization"] = "Bearer " + settings.APIKey
-		}
-		body = map[string]any{
-			"model": settings.Model,
-			"messages": []map[string]string{
-				{"role": "system", "content": systemPrompt},
-				{"role": "user", "content": prompt},
-			},
-			"max_tokens":  maxTokens,
-			"temperature": 0.2,
-		}
+	endpoint := strings.TrimRight(settings.BaseURL, "/") + "/chat/completions"
+	headers := map[string]string{"Content-Type": "application/json"}
+	if settings.APIKey != "" {
+		headers["Authorization"] = "Bearer " + settings.APIKey
 	}
-
+	body := map[string]any{
+		"model": settings.Model,
+		"messages": []map[string]string{
+			{"role": "system", "content": systemPrompt},
+			{"role": "user", "content": prompt},
+		},
+		"max_tokens":  maxTokens,
+		"temperature": 0.2,
+	}
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return "", err
@@ -409,7 +364,7 @@ func (m *Manager) chat(ctx context.Context, settings Settings, prompt string, ma
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("%w: 接口返回 %d：%s", ErrRequestFailed, resp.StatusCode, truncate(strings.TrimSpace(string(raw)), 300))
 	}
-	text, err := responseText(settings.Provider, raw)
+	text, err := responseText(raw)
 	if err != nil {
 		return "", err
 	}
@@ -419,25 +374,7 @@ func (m *Manager) chat(ctx context.Context, settings Settings, prompt string, ma
 	return text, nil
 }
 
-func responseText(provider string, raw []byte) (string, error) {
-	if provider == ProviderAnthropic {
-		var body struct {
-			Content []struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
-			} `json:"content"`
-		}
-		if err := json.Unmarshal(raw, &body); err != nil {
-			return "", fmt.Errorf("%w: %v", ErrInvalidResponse, err)
-		}
-		var parts []string
-		for _, item := range body.Content {
-			if item.Type == "text" && item.Text != "" {
-				parts = append(parts, item.Text)
-			}
-		}
-		return strings.Join(parts, "\n"), nil
-	}
+func responseText(raw []byte) (string, error) {
 	var body struct {
 		Choices []struct {
 			Message struct {
@@ -452,14 +389,6 @@ func responseText(provider string, raw []byte) (string, error) {
 		return "", fmt.Errorf("%w: 没有候选回复", ErrInvalidResponse)
 	}
 	return body.Choices[0].Message.Content, nil
-}
-
-func anthropicEndpoint(base string) string {
-	base = strings.TrimRight(base, "/")
-	if strings.HasSuffix(base, "/v1") {
-		return base + "/messages"
-	}
-	return base + "/v1/messages"
 }
 
 const systemPrompt = `你是漫画元数据整理助手。用户会给出书名和外部站点的候选资料。

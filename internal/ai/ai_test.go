@@ -32,12 +32,11 @@ func TestSaveKeepsAndClearsAPIKey(t *testing.T) {
 	ctx := context.Background()
 
 	public, err := manager.Save(ctx, SettingsInput{
-		Enabled:  true,
-		Provider: "openai",
-		BaseURL:  "https://example.test/v1",
-		Model:    "model-a",
-		APIKey:   "secret-a",
-		Sources:  []string{"bangumi", "unknown", "anilist"},
+		Enabled: true,
+		BaseURL: "https://example.test/v1",
+		Model:   "model-a",
+		APIKey:  "secret-a",
+		Sources: []string{"bangumi", "unknown", "anilist"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -51,11 +50,10 @@ func TestSaveKeepsAndClearsAPIKey(t *testing.T) {
 	}
 
 	public, err = manager.Save(ctx, SettingsInput{
-		Enabled:  true,
-		Provider: "openai",
-		BaseURL:  "https://example.test/v1",
-		Model:    "model-b",
-		Sources:  []string{"bangumi"},
+		Enabled: true,
+		BaseURL: "https://example.test/v1",
+		Model:   "model-b",
+		Sources: []string{"bangumi"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -65,8 +63,7 @@ func TestSaveKeepsAndClearsAPIKey(t *testing.T) {
 	}
 
 	public, err = manager.Save(ctx, SettingsInput{
-		Enabled:     true,
-		Provider:    "openai",
+		Enabled:     false,
 		BaseURL:     "https://example.test/v1",
 		Model:       "model-b",
 		ClearAPIKey: true,
@@ -80,7 +77,7 @@ func TestSaveKeepsAndClearsAPIKey(t *testing.T) {
 	}
 }
 
-func TestOpenAISuggestFiltersSourceURLs(t *testing.T) {
+func TestDeepSeekSuggestFiltersSourceURLs(t *testing.T) {
 	var seenPath, seenAuth string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seenPath = r.URL.Path
@@ -93,12 +90,11 @@ func TestOpenAISuggestFiltersSourceURLs(t *testing.T) {
 	manager := New(store)
 	ctx := context.Background()
 	if _, err := manager.Save(ctx, SettingsInput{
-		Enabled:  true,
-		Provider: "openai",
-		BaseURL:  server.URL + "/v1",
-		Model:    "test-model",
-		APIKey:   "secret",
-		Sources:  []string{"bangumi"},
+		Enabled: true,
+		BaseURL: server.URL + "/v1",
+		Model:   "test-model",
+		APIKey:  "secret",
+		Sources: []string{"bangumi"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -122,36 +118,6 @@ func TestOpenAISuggestFiltersSourceURLs(t *testing.T) {
 	}
 }
 
-func TestAnthropicUsesMessagesEndpoint(t *testing.T) {
-	var seenPath, seenKey, seenVersion string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seenPath = r.URL.Path
-		seenKey = r.Header.Get("x-api-key")
-		seenVersion = r.Header.Get("anthropic-version")
-		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"{\"title\":\"标题\"}"}]}`))
-	}))
-	defer server.Close()
-
-	manager := New(&memoryStore{values: map[string]string{}})
-	ctx := context.Background()
-	if _, err := manager.Save(ctx, SettingsInput{
-		Enabled:  true,
-		Provider: "anthropic",
-		BaseURL:  server.URL,
-		Model:    "claude-test",
-		APIKey:   "secret",
-		Sources:  []string{"anilist"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := manager.Suggest(ctx, BookInput{Title: "测试"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if seenPath != "/v1/messages" || seenKey != "secret" || seenVersion == "" {
-		t.Fatalf("path=%q key=%q version=%q", seenPath, seenKey, seenVersion)
-	}
-}
-
 func TestSuggestRejectsInvalidJSON(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"不是 JSON"}}]}`))
@@ -160,16 +126,39 @@ func TestSuggestRejectsInvalidJSON(t *testing.T) {
 	manager := New(&memoryStore{values: map[string]string{}})
 	ctx := context.Background()
 	if _, err := manager.Save(ctx, SettingsInput{
-		Enabled:  true,
-		Provider: "openai",
-		BaseURL:  server.URL,
-		Model:    "test",
-		Sources:  []string{"bangumi"},
+		Enabled: true,
+		BaseURL: server.URL,
+		Model:   "test",
+		APIKey:  "secret",
+		Sources: []string{"bangumi"},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := manager.Suggest(ctx, BookInput{Title: "测试"}, nil)
 	if !errors.Is(err, ErrInvalidResponse) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestDefaultsUseDeepSeek(t *testing.T) {
+	manager := New(&memoryStore{values: map[string]string{}})
+	settings, err := manager.Load(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.BaseURL != "https://api.deepseek.com" || settings.Model != "deepseek-chat" {
+		t.Fatalf("settings = %+v", settings)
+	}
+}
+
+func TestSaveRejectsEnabledWithoutKey(t *testing.T) {
+	manager := New(&memoryStore{values: map[string]string{}})
+	_, err := manager.Save(context.Background(), SettingsInput{
+		Enabled: true,
+		Model:   "deepseek-chat",
+		Sources: []string{"bangumi"},
+	})
+	if !errors.Is(err, ErrInvalidSettings) {
 		t.Fatalf("err = %v", err)
 	}
 }

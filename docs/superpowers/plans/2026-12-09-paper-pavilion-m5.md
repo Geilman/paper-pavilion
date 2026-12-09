@@ -15,7 +15,7 @@
 - 列表视图多选，批量设置作者、系列、卷、评分，批量添加/移除标签；一次 YAML 写入。
 - 设置页标签治理：列出标签与数量，重命名（合并到已有标签）、删除。
 - 「待补全」筛选：缺作者、缺标签或缺评分。
-- AI 元数据助手：设置页配置 OpenAI 兼容或 Anthropic 接口、模型、密钥、来源（Bangumi / AniList）；详情页「AI 补全」拉取候选资料，生成逐字段建议，用户勾选后一次性写回。
+- AI 元数据助手：设置页配置 DeepSeek（中国区）接口、模型、密钥、来源（Bangumi / AniList）；详情页「AI 补全」拉取候选资料，生成逐字段建议，用户勾选后一次性写回。
 - 所有新增接口进受保护路由；密钥不回传前端，不写日志。
 
 ### 不做
@@ -90,8 +90,7 @@ summary: 内容简介
 ```json
 {
   "enabled": false,
-  "provider": "openai",
-  "baseUrl": "https://api.openai.com/v1",
+  "baseUrl": "https://api.deepseek.com",
   "model": "",
   "hasApiKey": false,
   "sources": ["bangumi", "anilist"],
@@ -159,9 +158,9 @@ summary: 内容简介
    - 测试：批量设置/加删标签、标签合并、删除、非法 id。
 
 4. **AI 基础包**
-   - `internal/ai`：设置加载/保存/校验、密钥遮蔽、OpenAI 兼容与 Anthropic 客户端、JSON 提取与字段清洗、超时与响应大小限制。
+   - `internal/ai`：设置加载/保存/校验、密钥遮蔽、DeepSeek 客户端、JSON 提取与字段清洗、超时与响应大小限制。
    - `internal/metasearch`：Bangumi / AniList 来源，统一 `Candidate`；并行查询与失败降级。
-   - 测试：设置往返、密钥不回传、两种 provider 的 httptest 响应、非法 JSON、候选 URL 过滤。
+   - 测试：设置往返、密钥不回传、DeepSeek 的 httptest 响应、非法 JSON、候选 URL 过滤。
 
 5. **AI HTTP 与建议**
    - `Deps.AI`；`internal/httpapi/ai.go` 设置/测试/建议接口。
@@ -186,7 +185,7 @@ summary: 内容简介
 
 9. **设置页：标签与 AI**
    - `TagManager`：标签列表、数量、重命名/合并、删除确认。
-   - `AiSettings`：启用、provider、base URL、model、密钥（留空不改）、来源勾选、测试连接。
+   - `AiSettings`：启用、base URL、model、密钥（留空不改）、来源勾选、测试连接。
    - 测试：空标签、重命名冲突合并、密钥占位、错误提示。
 
 10. **详情页 AI 补全**
@@ -213,7 +212,7 @@ summary: 内容简介
 
 ## 风险与约束
 
-- AI 供应商差异大：只支持 OpenAI 兼容 Chat Completions 与 Anthropic Messages；其余走兼容网关。
+- AI 供应商范围收窄：只接入 DeepSeek 中国区 Chat Completions 接口；其他模型走自定义兼容地址也不在首版目标内。
 - Bangumi/AniList 是官方公开 API，不做网页抓取；NAS 无外网时 AI 功能不可用，但不影响书库。
 - `library.yaml` 仍可能丢注释/键序；批量写必须一次完成，避免逐本写放大风险。
 - 外部候选文本可能含提示注入；系统提示与字段白名单双重限制，且不自动写入。

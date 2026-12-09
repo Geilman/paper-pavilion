@@ -308,7 +308,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 
 ### 7.10 AI 元数据助手
 
-- 设置页配置接口协议（OpenAI 兼容 / Anthropic Messages）、API 地址、模型、API Key 与资料来源（Bangumi / AniList）；默认关闭。
+- 设置页配置 DeepSeek（中国区）API Key、模型（默认 `deepseek-chat`）、API 地址（默认 `https://api.deepseek.com`）与资料来源（Bangumi / AniList）；默认关闭。
 - 书详情「AI 补全」流程：后端用书名 + 作者查询所选来源的公开资料 → 把候选交给模型 → 返回严格 JSON 建议（标题、英文标题、作者、系列、卷号、简介、标签、来源链接、置信度）。
 - 界面逐字段显示「现在 / 建议」，默认勾选有变化的非空字段；只有用户确认勾选的字段通过现有元数据 PATCH 写入。
 - 不自动修改评分、阅读进度、阅读方向；不自动写入；不自动下载封面。

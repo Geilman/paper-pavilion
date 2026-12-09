@@ -41,30 +41,21 @@ export default function Layout() {
     <div className="min-h-dvh overflow-x-clip bg-paper text-ink">
       <div className="mx-auto w-full max-w-[1380px] px-4 pb-16 pt-6 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-          <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex min-w-0 items-baseline gap-3">
             <Link
               to="/"
-              className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-lg bg-seal font-serif text-[17px] font-bold text-[#12110f] shadow-[0_4px_12px_rgba(217,155,82,0.25)]"
-              aria-label="纸间阁首页"
+              className="shrink-0 font-serif text-2xl font-semibold tracking-[0.06em] text-ink"
             >
-              纸
+              纸间阁
             </Link>
-            <div className="flex min-w-0 items-baseline gap-3">
-              <Link
-                to="/"
-                className="shrink-0 font-serif text-2xl font-semibold tracking-[0.06em] text-ink"
-              >
-                纸间阁
-              </Link>
-              <span className="h-3.5 w-px shrink-0 bg-ink/15" aria-hidden="true" />
-              <span className="truncate text-[13px] tabular-nums text-ink-soft">
-                {statsQuery.isPending
-                  ? "正在读取书库…"
-                  : statsQuery.isError
-                    ? "书库读取失败"
-                    : `共 ${statsQuery.data ?? 0} 部漫画`}
-              </span>
-            </div>
+            <span className="h-3.5 w-px shrink-0 bg-ink/15" aria-hidden="true" />
+            <span className="truncate text-[13px] tabular-nums text-ink-soft">
+              {statsQuery.isPending
+                ? "正在读取书库…"
+                : statsQuery.isError
+                  ? "书库读取失败"
+                  : `共 ${statsQuery.data ?? 0} 部漫画`}
+            </span>
           </div>
 
           <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto">

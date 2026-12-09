@@ -310,8 +310,6 @@ export async function deleteTag(name: string): Promise<{ updated: number }> {
   })
 }
 
-export type AiProvider = "openai" | "anthropic"
-
 export type AiSourceOption = {
   id: string
   label: string
@@ -319,7 +317,6 @@ export type AiSourceOption = {
 
 export type AiSettings = {
   enabled: boolean
-  provider: AiProvider
   baseUrl: string
   model: string
   hasApiKey: boolean
@@ -329,7 +326,6 @@ export type AiSettings = {
 
 export type AiSettingsInput = {
   enabled: boolean
-  provider: AiProvider
   baseUrl: string
   model: string
   apiKey?: string

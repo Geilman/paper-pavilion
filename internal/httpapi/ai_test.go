@@ -31,12 +31,11 @@ func enableTestAI(t *testing.T, d *Deps, aiURL, metaURL string) *aidata.Manager 
 	t.Helper()
 	manager := aidata.New(&testAiStore{values: map[string]string{}})
 	if _, err := manager.Save(context.Background(), aidata.SettingsInput{
-		Enabled:  true,
-		Provider: "openai",
-		BaseURL:  aiURL + "/v1",
-		Model:    "test-model",
-		APIKey:   "secret",
-		Sources:  []string{"bangumi", "anilist"},
+		Enabled: true,
+		BaseURL: aiURL + "/v1",
+		Model:   "test-model",
+		APIKey:  "secret",
+		Sources: []string{"bangumi", "anilist"},
 	}); err != nil {
 		t.Fatal(err)
 	}

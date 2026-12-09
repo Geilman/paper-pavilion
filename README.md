@@ -117,7 +117,7 @@ books:
 
 ## AI 元数据助手
 
-设置页可启用 AI 助手，支持 OpenAI 兼容接口（OpenAI、DeepSeek、Ollama 等）与 Anthropic Messages API。它会用书名和作者查询 Bangumi / AniList 的公开资料，再把候选资料交给模型整理成结构化建议；书详情页的「AI 补全」会逐字段展示「现在 / 建议」，只有勾选的字段会写入 `library.yaml`。
+设置页可启用 AI 助手，目前只支持 DeepSeek 中国区 API（默认 `https://api.deepseek.com`、`deepseek-chat`）。它会用书名和作者查询 Bangumi / AniList 的公开资料，再把候选资料交给 DeepSeek 整理成结构化建议；书详情页的「AI 补全」会逐字段展示「现在 / 建议」，只有勾选的字段会写入 `library.yaml`。
 
 - 默认关闭；API Key 只存服务端 SQLite，接口返回不回传 Key。
 - 不会自动写入、不会修改评分 / 阅读进度 / 阅读方向，也不会自动下载封面。
@@ -163,4 +163,4 @@ web/                 React 前端源码
 - **M2**：书详情与页面缩略图、单页 / 双页 / 连续滚动阅读器、阅读进度、历史、书签、深色模式、评分与元数据编辑。
 - **M3**：页删除 / 改名、整本改名 / 删除 / 回收站、缩略图密度、首页全部漫画改版（搜索、作者 / 标签 / 评分筛选、封面与列表视图）、设置页。
 - **M4**：单用户认证、`BASE_PATH`、ZIP 读取缓存、服务端分页/搜索/筛选、非 root 容器与 PUID/PGID、手机细节、错误提示与测试补齐。
-- **M5（当前）**：系列 / 卷号 / 简介、按系列分组、标签管理与多选批量编辑、完整度筛选、AI 元数据助手（OpenAI 兼容 / Anthropic + Bangumi / AniList，逐字段确认写入）。
+- **M5（当前）**：系列 / 卷号 / 简介、按系列分组、标签管理与多选批量编辑、完整度筛选、AI 元数据助手（DeepSeek 中国区 + Bangumi / AniList，逐字段确认写入）。
