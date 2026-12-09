@@ -9,11 +9,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"paper-pavilion/internal/ai"
 	"paper-pavilion/internal/archive"
 	"paper-pavilion/internal/auth"
 	"paper-pavilion/internal/booklock"
 	"paper-pavilion/internal/config"
 	"paper-pavilion/internal/library"
+	"paper-pavilion/internal/metasearch"
 	"paper-pavilion/internal/scanner"
 	"paper-pavilion/internal/store"
 	"paper-pavilion/internal/thumbs"
@@ -30,6 +32,8 @@ type Deps struct {
 	Locks   *booklock.Keyed
 	Archive *archive.Cache
 	Auth    *auth.Manager
+	AI      *ai.Manager
+	Search  *metasearch.Searcher
 
 	loginLimiter *loginLimiter
 }
@@ -44,6 +48,12 @@ func New(d Deps) http.Handler {
 	}
 	if d.Auth == nil && d.Store != nil {
 		d.Auth = auth.New(d.Store, d.Config.AuthPassword, d.Config.AuthDisabled)
+	}
+	if d.AI == nil && d.Store != nil {
+		d.AI = ai.New(aiSettingsAdapter{store: d.Store})
+	}
+	if d.Search == nil {
+		d.Search = metasearch.New(nil)
 	}
 	if d.loginLimiter == nil {
 		d.loginLimiter = newLoginLimiter()
@@ -66,7 +76,11 @@ func New(d Deps) http.Handler {
 			api.Post("/auth/password", d.changePassword)
 
 			api.Get("/books", d.listBooks)
+			api.Post("/books/batch", d.batchBooks)
 			api.Get("/stats", d.libraryStats)
+			api.Get("/tags", d.listTags)
+			api.Post("/tags/rename", d.renameTag)
+			api.Post("/tags/delete", d.deleteTag)
 			api.Get("/books/{id}", d.getBook)
 			api.Patch("/books/{id}/metadata", d.updateBookMetadata)
 			api.Post("/books/{id}/rename", d.renameBook)
@@ -91,6 +105,10 @@ func New(d Deps) http.Handler {
 			api.Get("/trash", d.listTrash)
 			api.Post("/trash/{id}/restore", d.restoreTrash)
 			api.Delete("/trash/{id}", d.deleteTrash)
+			api.Get("/ai/settings", d.aiSettings)
+			api.Put("/ai/settings", d.saveAiSettings)
+			api.Post("/ai/test", d.testAi)
+			api.Post("/books/{id}/ai/suggest", d.aiSuggest)
 			api.Post("/scan", d.startScan)
 			api.Get("/scan/status", d.scanStatus)
 		})

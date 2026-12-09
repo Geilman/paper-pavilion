@@ -30,6 +30,9 @@ type BookMeta struct {
 	Author                string         `yaml:"author,omitempty"`
 	Tags                  []string       `yaml:"tags,omitempty"`
 	Rating                int            `yaml:"rating,omitempty"`
+	Series                string         `yaml:"series,omitempty"`
+	Volume                string         `yaml:"volume,omitempty"`
+	Summary               string         `yaml:"summary,omitempty"`
 	ReadingDirection      string         `yaml:"reading_direction,omitempty"`
 	Cover                 string         `yaml:"cover,omitempty"`
 	Note                  string         `yaml:"note,omitempty"`
@@ -110,6 +113,104 @@ func (l *Library) UpdateBook(filename string, mutate func(*BookMeta)) error {
 	mutate(&meta)
 	l.data.Books[filename] = meta
 	return l.writeLocked()
+}
+
+// UpdateBooks mutates metadata for several archives and writes the file once.
+// Missing entries are created so batch edits work on books that have no
+// metadata yet. Duplicate filenames are applied once.
+func (l *Library) UpdateBooks(filenames []string, mutate func(*BookMeta)) (int, error) {
+	if len(filenames) == 0 {
+		return 0, nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return 0, err
+	}
+	if l.data.Books == nil {
+		l.data.Books = make(map[string]BookMeta)
+	}
+	seen := make(map[string]bool, len(filenames))
+	updated := 0
+	for _, filename := range filenames {
+		if filename == "" || seen[filename] {
+			continue
+		}
+		seen[filename] = true
+		meta := l.data.Books[filename]
+		mutate(&meta)
+		l.data.Books[filename] = meta
+		updated++
+	}
+	if updated == 0 {
+		return 0, nil
+	}
+	if err := l.writeLocked(); err != nil {
+		return 0, err
+	}
+	return updated, nil
+}
+
+// MutateBooks visits every metadata entry and writes once when something
+// changed. The callback reports whether it changed the entry.
+func (l *Library) MutateBooks(mutate func(*BookMeta) bool) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return 0, err
+	}
+	changed := 0
+	for filename, meta := range l.data.Books {
+		next := meta
+		if !mutate(&next) {
+			continue
+		}
+		l.data.Books[filename] = next
+		changed++
+	}
+	if changed == 0 {
+		return 0, nil
+	}
+	if err := l.writeLocked(); err != nil {
+		return 0, err
+	}
+	return changed, nil
+}
+
+// MutateBooksFor visits existing metadata entries for the given filenames and
+// writes once when something changed. Unknown filenames are ignored.
+func (l *Library) MutateBooksFor(filenames []string, mutate func(*BookMeta) bool) (int, error) {
+	if len(filenames) == 0 {
+		return 0, nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return 0, err
+	}
+	allowed := make(map[string]bool, len(filenames))
+	for _, filename := range filenames {
+		allowed[filename] = true
+	}
+	changed := 0
+	for filename, meta := range l.data.Books {
+		if !allowed[filename] {
+			continue
+		}
+		next := meta
+		if !mutate(&next) {
+			continue
+		}
+		l.data.Books[filename] = next
+		changed++
+	}
+	if changed == 0 {
+		return 0, nil
+	}
+	if err := l.writeLocked(); err != nil {
+		return 0, err
+	}
+	return changed, nil
 }
 
 // SetBook replaces one book's metadata and atomically writes the file.
@@ -302,6 +403,9 @@ type Resolved struct {
 	Title                 string
 	EnglishTitle          string
 	Author                string
+	Series                string
+	Volume                string
+	Summary               string
 	Direction             string
 	DoublePageCoverSingle bool
 }
@@ -343,6 +447,9 @@ func Resolve(b model.Book, d Data) Resolved {
 		Title:                 title,
 		EnglishTitle:          meta.EnglishTitle,
 		Author:                author,
+		Series:                strings.TrimSpace(meta.Series),
+		Volume:                strings.TrimSpace(meta.Volume),
+		Summary:               strings.TrimSpace(meta.Summary),
 		Direction:             dir,
 		DoublePageCoverSingle: doubleCoverSingle,
 	}
@@ -413,6 +520,9 @@ func cloneBookMeta(m BookMeta) BookMeta {
 		Author:           m.Author,
 		Tags:             append([]string(nil), m.Tags...),
 		Rating:           m.Rating,
+		Series:           m.Series,
+		Volume:           m.Volume,
+		Summary:          m.Summary,
 		ReadingDirection: m.ReadingDirection,
 		Cover:            m.Cover,
 		Note:             m.Note,

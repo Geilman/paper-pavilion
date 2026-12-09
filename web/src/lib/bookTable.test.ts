@@ -26,6 +26,9 @@ function book(overrides: Partial<Book>): Book {
     authorOverride: "",
     tags: [],
     rating: 0,
+    series: "",
+    volume: "",
+    summary: "",
     note: "",
     pageCount: 10,
     direction: "rtl",
@@ -46,6 +49,7 @@ const books = [
     author: "六角康",
     tags: ["科幻", "机甲"],
     rating: 5,
+    series: "星际系列",
     pageCount: 120,
     size: 900,
     addedAt: "2026-01-02T00:00:00Z",
@@ -66,6 +70,7 @@ const books = [
     author: "六角康",
     tags: ["科幻", "短篇"],
     rating: 3,
+    series: "星际系列",
     pageCount: 80,
     size: 600,
     addedAt: "2026-01-01T00:00:00Z",
@@ -138,6 +143,7 @@ describe("filterBooks", () => {
   it("combines author, tag, and rating filters", () => {
     expect(
       filterBooks(books, {
+        ...EMPTY_BOOK_FILTERS,
         author: "六角康",
         tag: "科幻",
         rating: 3,
@@ -145,11 +151,22 @@ describe("filterBooks", () => {
     ).toEqual([1, 3])
     expect(
       filterBooks(books, {
+        ...EMPTY_BOOK_FILTERS,
         author: "空山",
         tag: "科幻",
         rating: "all",
       }),
     ).toEqual([])
+  })
+
+  it("filters by series and metadata completeness", () => {
+    expect(
+      filterBooks(books, { ...EMPTY_BOOK_FILTERS, series: "星际系列" }).map((b) => b.id),
+    ).toEqual([1, 3])
+    expect(
+      filterBooks(books, { ...EMPTY_BOOK_FILTERS, incomplete: true }).map((b) => b.id),
+    ).toEqual([2])
+    expect(hasActiveFilters({ ...EMPTY_BOOK_FILTERS, incomplete: true })).toBe(true)
   })
 
   it("sorts after filtering", () => {
@@ -192,6 +209,12 @@ describe("header helpers", () => {
     expect(matchesBookQuery({ ...books[0], filename: "AnotherVol.zip" }, "another")).toBe(true)
     expect(matchesBookQuery(books[0], "空山")).toBe(false)
     expect(matchesBookQuery(books[0], "  ")).toBe(true)
+    expect(
+      matchesBookQuery({ ...books[0], summary: "月面列车上的悬疑故事" }, "月面列车"),
+    ).toBe(true)
+    expect(
+      matchesBookQuery({ ...books[0], englishTitle: "Star Express" }, "star express"),
+    ).toBe(true)
   })
 
   it("labels unknown authors", () => {

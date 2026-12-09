@@ -2,7 +2,7 @@
 
 运行在 NAS Docker 中的 ZIP 漫画库与阅读器。把漫画压缩包放进一个目录，纸间阁负责扫描、整理书目、记录阅读进度，并在浏览器里直接阅读。
 
-当前进度：**M4（打磨）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 作者分组 / 无封面列表、行内元数据编辑、服务端搜索与作者 / 标签 / 评分筛选排序、服务端分页、封面/分组视图可调每行 6 / 8 / 10 部）、书详情页（文件名可下载、浮动编辑窗）、作者详情页、单页 / 双页 / 连续滚动阅读、阅读进度与书签、深色模式、评分与元数据编辑、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
+当前进度：**M5（书库管理与 AI 元数据助手）**。已有扫描、书目数据库、`library.yaml` 元数据、首页全部漫画（封面网格 / 作者或系列分组 / 无封面列表、多选批量编辑、行内元数据编辑、服务端搜索与作者 / 标签 / 系列 / 评分 / 完整度筛选排序、服务端分页、封面/分组视图可调每行 6 / 8 / 10 部）、书详情页（文件名可下载、浮动编辑窗、AI 补全建议）、作者详情页、单页 / 双页 / 连续滚动阅读、阅读进度与书签、深色模式、评分与元数据编辑、标签重命名 / 合并 / 删除、页改名 / 删除、整本改名 / 回收站 / 恢复 / 永久删除、缩略图密度、单用户密码认证、`BASE_PATH` 子路径、ZIP 读取缓存、非 root 容器与 Docker 镜像。
 
 ## 快速开始（Docker Compose）
 
@@ -71,15 +71,17 @@ books:
     author: 六角康
     tags: [短篇, 黑白]
     rating: 4
+    series: 测试系列
+    volume: "1"
+    summary: 一句话简介
     reading_direction: rtl
     cover: pages/001.jpg
     note: 手写备注
 ```
 
-- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`reading_direction`、`cover`、`note` 可覆盖解析结果。
+- `title`、`english_title`、`author`、`tags`、`rating`（1–5）、`series`、`volume`、`summary`、`reading_direction`、`cover`、`note` 可覆盖解析结果。
 - `authors` 下的 `english_name`、`japanese_name` 展示在作者详情页；`aliases` 把不同写法归到规范名。
 - 整本改名会同步移动 YAML 键；移入回收站时条目保留，永久删除时才移除。
-- `authors` 的 `aliases` 把不同写法的作者归到规范名。
 - 程序写回 YAML 时会保留未知字段，但可能丢失注释与原始键序；手工编辑前建议先备份。
 
 ## 写操作与回收站
@@ -111,15 +113,24 @@ books:
 - **默认无密码**，适合完全可信的内网。需要密码时设置 `AUTH_PASSWORD` 即可启用；或设置 `AUTH_DISABLED=false` 后首次访问在网页设置。
 - 启用后为单用户密码登录，会话 30 天，HttpOnly + SameSite=Lax Cookie；登录失败按 IP 限速。密码以 bcrypt 哈希存在 `data/`；网页「设置 → 账户与访问」可改密或退出，改密会让其他设备下线。
 - 容器默认以 `PUID:PGID` 运行；`DATA_DIR` 会自动 chown，`library` 目录需要提前给同一用户读写权限。
-- 放到公网时请在反向代理上启用 HTTPS；`BASE_PATH` 与 `X-Forwarded-Proto` 均已支持。
-- 放到公网前务必启用密码（`AUTH_DISABLED=false`）并在反向代理上启用 HTTPS。
+- 放到公网时请在反向代理上启用 HTTPS 并启用密码（`AUTH_DISABLED=false` 或设置 `AUTH_PASSWORD`）；`BASE_PATH` 与 `X-Forwarded-Proto` 均已支持。
+
+## AI 元数据助手
+
+设置页可启用 AI 助手，支持 OpenAI 兼容接口（OpenAI、DeepSeek、Ollama 等）与 Anthropic Messages API。它会用书名和作者查询 Bangumi / AniList 的公开资料，再把候选资料交给模型整理成结构化建议；书详情页的「AI 补全」会逐字段展示「现在 / 建议」，只有勾选的字段会写入 `library.yaml`。
+
+- 默认关闭；API Key 只存服务端 SQLite，接口返回不回传 Key。
+- 不会自动写入、不会修改评分 / 阅读进度 / 阅读方向，也不会自动下载封面。
+- 来源查询失败只显示警告，仍可返回模型基于现有信息的建议。
+- 只访问设置中的 API 地址与 Bangumi / AniList 固定接口，不抓取任意 URL。
+- 如把建议用于公开站点，请自行确认资料来源与授权。
 
 ## 备份
 
 漫画 ZIP 是书的真相源；纸间阁的附加数据是：
 
 - `library/library.yaml`：标题、作者、标签、评分等元数据
-- `data/`：SQLite 数据库（阅读进度、历史、书签、回收站索引）、缩略图缓存
+- `data/`：SQLite 数据库（阅读进度、历史、书签、回收站索引、AI 设置与 API Key（明文存于 SQLite，仅用于服务端调用））、缩略图缓存
 - `library/.paper-pavilion/`：回收站文件
 
 定期一起备份即可。`data/` 丢失不会损坏漫画文件，但会丢失阅读记录。
@@ -132,12 +143,14 @@ books:
 
 ```
 cmd/server/          程序入口
+internal/ai/         AI 元数据建议与设置存储
 internal/archive/    ZIP 页列表、自然排序、编码处理、原子重写、读取缓存
 internal/auth/       单用户密码、bcrypt 与会话
 internal/booklock/   按书的写操作锁
 internal/config/     环境变量
 internal/httpapi/    HTTP API 与 SPA 静态资源
 internal/library/    library.yaml 读写与书名解析
+internal/metasearch/ Bangumi / AniList 公开资料查询
 internal/scanner/    书库扫描与缺失标记
 internal/store/      SQLite
 internal/webui/      内嵌前端产物
@@ -149,4 +162,5 @@ web/                 React 前端源码
 - **M1**：扫描、SQLite、library.yaml、书架 / 作者页 / 全部漫画、Docker。
 - **M2**：书详情与页面缩略图、单页 / 双页 / 连续滚动阅读器、阅读进度、历史、书签、深色模式、评分与元数据编辑。
 - **M3**：页删除 / 改名、整本改名 / 删除 / 回收站、缩略图密度、首页全部漫画改版（搜索、作者 / 标签 / 评分筛选、封面与列表视图）、设置页。
-- **M4（当前）**：单用户认证、`BASE_PATH`、ZIP 读取缓存、服务端分页/搜索/筛选、非 root 容器与 PUID/PGID、手机细节、错误提示与测试补齐。
+- **M4**：单用户认证、`BASE_PATH`、ZIP 读取缓存、服务端分页/搜索/筛选、非 root 容器与 PUID/PGID、手机细节、错误提示与测试补齐。
+- **M5（当前）**：系列 / 卷号 / 简介、按系列分组、标签管理与多选批量编辑、完整度筛选、AI 元数据助手（OpenAI 兼容 / Anthropic + Bangumi / AniList，逐字段确认写入）。

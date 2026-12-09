@@ -12,6 +12,9 @@ export type Book = {
   authorOverride: string
   tags: string[]
   rating: number
+  series: string
+  volume: string
+  summary: string
   note: string
   pageCount: number
   direction: ReadingDirection
@@ -121,6 +124,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   already_initialized: "已完成初始化",
   bad_origin: "请求来源不合法",
   author_not_found: "作者不存在",
+  ai_disabled: "AI 功能未启用",
+  ai_failed: "AI 接口请求失败",
+  ai_invalid_response: "AI 返回了无法解析的结果",
 }
 
 function humanize(code: string, fallback: string): string {
@@ -175,6 +181,8 @@ export type BookPageQuery = {
   query?: string
   author?: string
   tag?: string
+  series?: string
+  incomplete?: boolean
   rating?: string
   sortKey?: string
   sortDirection?: "asc" | "desc"
@@ -188,6 +196,7 @@ export type BookPage = {
   pageSize: number
   authors: AuthorCount[]
   tags: AuthorCount[]
+  series: AuthorCount[]
 }
 
 export async function fetchBookPage(params: BookPageQuery): Promise<BookPage> {
@@ -199,6 +208,8 @@ export async function fetchBookPage(params: BookPageQuery): Promise<BookPage> {
   if (params.query?.trim()) search.set("q", params.query.trim())
   if (params.author) search.set("author", params.author)
   if (params.tag) search.set("tag", params.tag)
+  if (params.series) search.set("series", params.series)
+  if (params.incomplete) search.set("incomplete", "1")
   if (params.rating) search.set("rating", params.rating)
   const data = await request<BookPage>(`/books?${search.toString()}`)
   return {
@@ -206,6 +217,7 @@ export async function fetchBookPage(params: BookPageQuery): Promise<BookPage> {
     books: data.books ?? [],
     authors: data.authors ?? [],
     tags: data.tags ?? [],
+    series: data.series ?? [],
   }
 }
 
@@ -224,6 +236,9 @@ export type BookMetadataPatch = {
   author?: string
   tags?: string[]
   rating?: number
+  series?: string
+  volume?: string
+  summary?: string
   direction?: ReadingDirection | ""
   note?: string
 }
@@ -247,6 +262,140 @@ export type AuthorProfile = {
 
 export async function fetchAuthor(name: string): Promise<AuthorProfile> {
   return request<AuthorProfile>(`/authors/${encodeURIComponent(name)}`)
+}
+
+export type BatchBookPatch = {
+  ids: number[]
+  set?: {
+    author?: string
+    series?: string
+    volume?: string
+    rating?: number
+  }
+  tagsAdd?: string[]
+  tagsRemove?: string[]
+}
+
+export type BatchBookResult = {
+  updated: number
+  skipped: number
+}
+
+export async function batchUpdateBooks(patch: BatchBookPatch): Promise<BatchBookResult> {
+  return request<BatchBookResult>("/books/batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  })
+}
+
+export async function fetchTags(): Promise<AuthorCount[]> {
+  const data = await request<{ tags: AuthorCount[] }>("/tags")
+  return data.tags ?? []
+}
+
+export async function renameTag(from: string, to: string): Promise<{ updated: number }> {
+  return request<{ updated: number }>("/tags/rename", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to }),
+  })
+}
+
+export async function deleteTag(name: string): Promise<{ updated: number }> {
+  return request<{ updated: number }>("/tags/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  })
+}
+
+export type AiProvider = "openai" | "anthropic"
+
+export type AiSourceOption = {
+  id: string
+  label: string
+}
+
+export type AiSettings = {
+  enabled: boolean
+  provider: AiProvider
+  baseUrl: string
+  model: string
+  hasApiKey: boolean
+  sources: string[]
+  sourceOptions: AiSourceOption[]
+}
+
+export type AiSettingsInput = {
+  enabled: boolean
+  provider: AiProvider
+  baseUrl: string
+  model: string
+  apiKey?: string
+  clearApiKey?: boolean
+  sources: string[]
+}
+
+export type AiTestResult = {
+  ok: boolean
+  message: string
+  latencyMs: number
+}
+
+export type AiCandidate = {
+  source: string
+  title: string
+  englishTitle?: string
+  author?: string
+  summary?: string
+  url: string
+}
+
+export type AiSuggestion = {
+  title: string
+  englishTitle: string
+  author: string
+  series: string
+  volume: string
+  summary: string
+  tags: string[]
+  sourceUrls: string[]
+  confidence: number
+}
+
+export type AiSuggestResult = {
+  suggestion: AiSuggestion
+  candidates: AiCandidate[]
+  warnings: string[]
+}
+
+export async function fetchAiSettings(): Promise<AiSettings> {
+  return request<AiSettings>("/ai/settings")
+}
+
+export async function saveAiSettings(input: AiSettingsInput): Promise<AiSettings> {
+  return request<AiSettings>("/ai/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function testAiSettings(input: AiSettingsInput): Promise<AiTestResult> {
+  return request<AiTestResult>("/ai/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function suggestBookMetadata(bookId: number): Promise<AiSuggestResult> {
+  return request<AiSuggestResult>(`/books/${bookId}/ai/suggest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  })
 }
 
 export async function fetchAuthors(): Promise<AuthorCount[]> {

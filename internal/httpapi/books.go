@@ -24,6 +24,9 @@ type bookDTO struct {
 	AuthorOverride        string    `json:"authorOverride"`
 	Tags                  []string  `json:"tags"`
 	Rating                int       `json:"rating"`
+	Series                string    `json:"series"`
+	Volume                string    `json:"volume"`
+	Summary               string    `json:"summary"`
 	Note                  string    `json:"note"`
 	PageCount             int       `json:"pageCount"`
 	Direction             string    `json:"direction"`
@@ -50,6 +53,9 @@ func toBookDTO(r library.Resolved) bookDTO {
 		AuthorOverride:        r.Meta.Author,
 		Tags:                  tags,
 		Rating:                r.Meta.Rating,
+		Series:                r.Series,
+		Volume:                r.Volume,
+		Summary:               r.Summary,
 		Note:                  r.Meta.Note,
 		PageCount:             r.Book.PageCount,
 		Direction:             r.Direction,

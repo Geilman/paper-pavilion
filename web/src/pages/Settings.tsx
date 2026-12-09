@@ -12,6 +12,8 @@ import {
 } from "../api/client"
 import { ConfirmDialog } from "../components/Dialog"
 import SettingsAccount from "../components/SettingsAccount"
+import SettingsAI from "../components/SettingsAI"
+import SettingsTags from "../components/SettingsTags"
 import { formatBytes, formatDateTime, gradientFor, initialOf } from "../lib/utils"
 
 const STATE_LABEL: Record<ScanState, string> = {
@@ -124,7 +126,7 @@ export default function Settings() {
     <div className="space-y-8">
       <header>
         <h1 className="font-serif text-2xl font-semibold tracking-wide">设置</h1>
-        <p className="mt-1 text-sm text-ink-soft">扫描书库、管理回收站与账户访问。</p>
+        <p className="mt-1 text-sm text-ink-soft">扫描书库、整理标签、配置 AI 元数据助手与账户访问。</p>
       </header>
 
       <section
@@ -226,6 +228,10 @@ export default function Settings() {
           </div>
         )}
       </section>
+
+      <SettingsTags />
+
+      <SettingsAI />
 
       <SettingsAccount />
 

@@ -13,6 +13,8 @@ export type AuthorGroup = {
   preference: PreferenceLevel
 }
 
+export type SeriesGroup = AuthorGroup
+
 export type GroupSortKey = "average" | "count"
 export type GroupSort = {
   key: GroupSortKey
@@ -94,18 +96,37 @@ function compareGroups(left: AuthorGroup, right: AuthorGroup, sort: GroupSort): 
   return compareText(left.name, right.name)
 }
 
+function buildGroups(
+  books: readonly Book[],
+  nameOf: (book: Book) => string,
+  sort: GroupSort,
+): AuthorGroup[] {
+  const grouped = new Map<string, Book[]>()
+  for (const book of books) {
+    const name = nameOf(book)
+    const group = grouped.get(name)
+    if (group) group.push(book)
+    else grouped.set(name, [book])
+  }
+  return [...grouped.entries()]
+    .map(([name, groupBooks]) => buildGroup(name, groupBooks))
+    .sort((left, right) => compareGroups(left, right, sort))
+}
+
 export function buildAuthorGroups(
   books: readonly Book[],
   sort: GroupSort = DEFAULT_GROUP_SORT,
 ): AuthorGroup[] {
-  const byAuthor = new Map<string, Book[]>()
-  for (const book of books) {
-    const name = authorName(book)
-    const group = byAuthor.get(name)
-    if (group) group.push(book)
-    else byAuthor.set(name, [book])
-  }
-  return [...byAuthor.entries()]
-    .map(([name, groupBooks]) => buildGroup(name, groupBooks))
-    .sort((left, right) => compareGroups(left, right, sort))
+  return buildGroups(books, authorName, sort)
+}
+
+export function buildSeriesGroups(
+  books: readonly Book[],
+  sort: GroupSort = DEFAULT_GROUP_SORT,
+): SeriesGroup[] {
+  return buildGroups(
+    books,
+    (book) => book.series.trim() || "未归类",
+    sort,
+  )
 }

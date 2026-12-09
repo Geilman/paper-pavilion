@@ -15,6 +15,9 @@ type EditForm = {
   author: string
   tags: string
   rating: number
+  series: string
+  volume: string
+  summary: string
   direction: ReadingDirection | ""
   note: string
 }
@@ -34,6 +37,9 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
     author: book.authorOverride,
     tags: book.tags.join(", "),
     rating: book.rating,
+    series: book.series,
+    volume: book.volume,
+    summary: book.summary,
     direction: book.directionOverride,
     note: book.note,
   }))
@@ -61,6 +67,9 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
         author: form.author.trim(),
         tags,
         rating: form.rating,
+        series: form.series.trim(),
+        volume: form.volume.trim(),
+        summary: form.summary.trim(),
         direction: form.direction,
         note: form.note.trim(),
       })
@@ -158,6 +167,34 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
                 </option>
               ))}
             </select>
+          </label>
+          <label className="block text-sm">
+            <span className="text-ink-soft">系列</span>
+            <input
+              value={form.series}
+              onChange={(event) => setForm({ ...form, series: event.target.value })}
+              placeholder="可选，例如：银河英雄传说"
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="text-ink-soft">卷号</span>
+            <input
+              value={form.volume}
+              onChange={(event) => setForm({ ...form, volume: event.target.value })}
+              placeholder="可选，例如：3 或 3.5"
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
+          </label>
+          <label className="block text-sm sm:col-span-2">
+            <span className="text-ink-soft">简介</span>
+            <textarea
+              value={form.summary}
+              onChange={(event) => setForm({ ...form, summary: event.target.value })}
+              rows={3}
+              placeholder="可选，内容简介"
+              className="mt-1 w-full resize-y rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
           </label>
           <label className="block text-sm">
             <span className="text-ink-soft">阅读方向</span>

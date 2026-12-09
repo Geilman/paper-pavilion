@@ -15,7 +15,9 @@ export type RatingFilter = "all" | "unrated" | 1 | 2 | 3 | 4 | 5
 export type BookFilters = {
   author: string
   tag: string
+  series: string
   rating: RatingFilter
+  incomplete: boolean
 }
 
 export type BookOption = {
@@ -29,7 +31,9 @@ export const DEFAULT_BOOK_SORT: BookSort = { key: "addedAt", direction: "desc" }
 export const EMPTY_BOOK_FILTERS: BookFilters = {
   author: ALL_FILTER,
   tag: ALL_FILTER,
+  series: ALL_FILTER,
   rating: "all",
+  incomplete: false,
 }
 
 export function defaultSortDirection(key: SortKey): SortDirection {
@@ -47,14 +51,25 @@ export function hasActiveFilters(filters: BookFilters): boolean {
   return (
     filters.author !== ALL_FILTER ||
     filters.tag !== ALL_FILTER ||
-    filters.rating !== "all"
+    filters.series !== ALL_FILTER ||
+    filters.rating !== "all" ||
+    filters.incomplete
   )
 }
 
 export function matchesBookQuery(book: Book, query: string): boolean {
   const needle = query.trim().toLocaleLowerCase()
   if (!needle) return true
-  return [bookTitle(book), book.filename, book.author, ...book.tags]
+  return [
+    bookTitle(book),
+    book.filename,
+    book.author,
+    book.englishTitle,
+    book.series,
+    book.volume,
+    book.summary,
+    ...book.tags,
+  ]
     .join("\n")
     .toLocaleLowerCase()
     .includes(needle)
@@ -120,12 +135,24 @@ function matchesRating(rating: number, filter: RatingFilter): boolean {
   return rating >= filter
 }
 
+export function metadataIncomplete(book: Book): boolean {
+  return !book.author || book.author === "未知作者" || book.tags.length === 0 || book.rating <= 0
+}
+
 export function filterBooks(books: readonly Book[], filters: BookFilters): Book[] {
   return books.filter((book) => {
     const authorMatches =
       filters.author === ALL_FILTER || book.author === filters.author
     const tagMatches = filters.tag === ALL_FILTER || book.tags.includes(filters.tag)
-    return authorMatches && tagMatches && matchesRating(book.rating, filters.rating)
+    const seriesMatches =
+      filters.series === ALL_FILTER || book.series === filters.series
+    return (
+      authorMatches &&
+      tagMatches &&
+      seriesMatches &&
+      (!filters.incomplete || metadataIncomplete(book)) &&
+      matchesRating(book.rating, filters.rating)
+    )
   })
 }
 

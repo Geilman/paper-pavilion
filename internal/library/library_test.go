@@ -295,3 +295,105 @@ books:
 		t.Fatal("snapshot shares nested extra map")
 	}
 }
+
+func TestSnapshotPreservesSeriesVolumeSummary(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	writeLibraryYAML(t, path, `
+version: 1
+books:
+  "A.zip":
+    series: 测试系列
+    volume: "2.5"
+    summary: 一段简介
+`)
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := lib.Snapshot().Books["A.zip"]
+	if got.Series != "测试系列" || got.Volume != "2.5" || got.Summary != "一段简介" {
+		t.Fatalf("meta = %+v", got)
+	}
+	resolved := Resolve(model.Book{Filename: "A.zip"}, lib.Snapshot())
+	if resolved.Series != "测试系列" || resolved.Volume != "2.5" || resolved.Summary != "一段简介" {
+		t.Fatalf("resolved = %+v", resolved)
+	}
+}
+
+func TestUpdateBooksWritesAllEntriesOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := lib.UpdateBooks([]string{"A.zip", "B.zip", "A.zip", ""}, func(meta *BookMeta) {
+		meta.Series = "系列"
+		meta.Tags = append(meta.Tags, "批量")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("count = %d, want 2", count)
+	}
+	snap := lib.Snapshot()
+	if snap.Books["A.zip"].Series != "系列" || snap.Books["B.zip"].Series != "系列" {
+		t.Fatalf("books = %+v", snap.Books)
+	}
+	if len(snap.Books["A.zip"].Tags) != 1 {
+		t.Fatalf("tags = %+v", snap.Books["A.zip"].Tags)
+	}
+}
+
+func TestMutateBooksChangesOnlyReportedEntries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.yaml")
+	writeLibraryYAML(t, path, `
+version: 1
+books:
+  "A.zip":
+    tags: [旧, 保留]
+  "B.zip":
+    tags: [保留]
+`)
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := lib.MutateBooks(func(meta *BookMeta) bool {
+		next, changed := normalizeTestTags(meta.Tags, "旧", "新")
+		if !changed {
+			return false
+		}
+		meta.Tags = next
+		return true
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("count = %d, want 1", count)
+	}
+	got := lib.Snapshot().Books["A.zip"].Tags
+	if len(got) != 2 || got[0] != "新" || got[1] != "保留" {
+		t.Fatalf("tags = %+v", got)
+	}
+}
+
+func normalizeTestTags(tags []string, from, to string) ([]string, bool) {
+	out := make([]string, 0, len(tags))
+	seen := map[string]bool{}
+	changed := false
+	for _, tag := range tags {
+		if tag == from {
+			tag = to
+			changed = true
+		}
+		if tag == "" || seen[tag] {
+			changed = true
+			continue
+		}
+		seen[tag] = true
+		out = append(out, tag)
+	}
+	return out, changed
+}

@@ -1,6 +1,7 @@
 export const THUMB_COLS_KEY = "paper-pavilion:thumb-cols"
 export const ALL_BOOKS_VIEW_KEY = "paper-pavilion:all-books-view"
 export const LIBRARY_COLS_KEY = "paper-pavilion:library-cols"
+export const GROUP_KIND_KEY = "paper-pavilion:group-kind"
 
 export type ThumbCols = 6 | 8 | 10
 export const THUMB_COL_OPTIONS: readonly ThumbCols[] = [6, 8, 10]
@@ -8,6 +9,11 @@ export const DEFAULT_THUMB_COLS: ThumbCols = 8
 export const DEFAULT_LIBRARY_COLS: ThumbCols = 6
 
 export type AllBooksView = "grid" | "group" | "list"
+export type GroupKind = "author" | "series"
+
+export function parseGroupKind(raw: string | null | undefined): GroupKind {
+  return raw === "series" ? "series" : "author"
+}
 export const DEFAULT_ALL_BOOKS_VIEW: AllBooksView = "grid"
 
 export function parseThumbCols(raw: string | null | undefined): ThumbCols {
@@ -68,6 +74,22 @@ export function readAllBooksView(): AllBooksView {
 export function saveAllBooksView(view: AllBooksView) {
   try {
     window.localStorage.setItem(ALL_BOOKS_VIEW_KEY, view)
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
+
+export function readGroupKind(): GroupKind {
+  try {
+    return parseGroupKind(window.localStorage.getItem(GROUP_KIND_KEY))
+  } catch {
+    return "author"
+  }
+}
+
+export function saveGroupKind(kind: GroupKind) {
+  try {
+    window.localStorage.setItem(GROUP_KIND_KEY, kind)
   } catch {
     // Persisting is best-effort; the current selection still applies.
   }

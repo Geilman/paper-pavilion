@@ -3,6 +3,7 @@ import type { Book } from "../api/client"
 import {
   DEFAULT_GROUP_SORT,
   buildAuthorGroups,
+  buildSeriesGroups,
   preferenceFor,
 } from "./bookGroups"
 
@@ -17,6 +18,9 @@ function book(overrides: Partial<Book>): Book {
     authorOverride: "",
     tags: [],
     rating: 0,
+    series: "",
+    volume: "",
+    summary: "",
     note: "",
     pageCount: 10,
     direction: "rtl",
@@ -29,6 +33,20 @@ function book(overrides: Partial<Book>): Book {
     ...overrides,
   }
 }
+
+describe("buildSeriesGroups", () => {
+  it("groups by series and puts unclassified books under 未归类", () => {
+    const groups = buildSeriesGroups([
+      book({ id: 1, series: "机甲战记", rating: 5 }),
+      book({ id: 2, series: "机甲战记", rating: 3 }),
+      book({ id: 3, series: "" }),
+    ])
+    expect(groups.map((group) => group.name)).toEqual(["机甲战记", "未归类"])
+    expect(groups[0].count).toBe(2)
+    expect(groups[0].average).toBe(4)
+    expect(groups[1].preference).toBe("unrated")
+  })
+})
 
 describe("preferenceFor", () => {
   it("按均分划分偏好等级", () => {

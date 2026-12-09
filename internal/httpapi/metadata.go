@@ -15,6 +15,9 @@ type metadataPatch struct {
 	Author       *string   `json:"author"`
 	Tags         *[]string `json:"tags"`
 	Rating       *int      `json:"rating"`
+	Series       *string   `json:"series"`
+	Volume       *string   `json:"volume"`
+	Summary      *string   `json:"summary"`
 	Direction    *string   `json:"direction"`
 	Note         *string   `json:"note"`
 }
@@ -68,6 +71,15 @@ func (d Deps) updateBookMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		if patch.Rating != nil {
 			meta.Rating = *patch.Rating
+		}
+		if patch.Series != nil {
+			meta.Series = strings.TrimSpace(*patch.Series)
+		}
+		if patch.Volume != nil {
+			meta.Volume = strings.TrimSpace(*patch.Volume)
+		}
+		if patch.Summary != nil {
+			meta.Summary = strings.TrimSpace(*patch.Summary)
 		}
 		if patch.Direction != nil {
 			meta.ReadingDirection = strings.TrimSpace(*patch.Direction)

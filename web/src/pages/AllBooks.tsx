@@ -3,12 +3,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import { ApiError, fetchBookPage, fetchBooks, type Book } from "../api/client"
 import AuthorGroups from "../components/AuthorGroups"
+import BatchEditDialog from "../components/BatchEditDialog"
 import BookCard, { RatingStars } from "../components/BookCard"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { authorPath } from "../lib/authors"
 import {
   DEFAULT_GROUP_SORT,
   buildAuthorGroups,
+  buildSeriesGroups,
   type GroupSort,
   type GroupSortKey,
 } from "../lib/bookGroups"
@@ -17,8 +19,11 @@ import { libraryGridClass } from "../lib/libraryGrid"
 import {
   DEFAULT_LIBRARY_COLS,
   parseLibraryCols,
+  readGroupKind,
   readLibraryCols,
+  saveGroupKind,
   saveLibraryCols,
+  type GroupKind,
   type ThumbCols,
 } from "../lib/prefs"
 import {
@@ -86,11 +91,15 @@ export default function AllBooks() {
   const searchRef = useRef<HTMLInputElement | null>(null)
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
   const [groupSort, setGroupSort] = useState<GroupSort>(DEFAULT_GROUP_SORT)
+  const [groupBy, setGroupBy] = useState<GroupKind>(readGroupKind)
   const [libraryCols, setLibraryCols] = useState<ThumbCols>(readLibraryCols)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
   const [page, setPage] = useState(1)
   const [debouncedQuery, setDebouncedQuery] = useState(query)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [expandedAuthors, setExpandedAuthors] = useState<Set<string>>(new Set())
   const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE
 
@@ -124,7 +133,9 @@ export default function AllBooks() {
     debouncedQuery,
     filters.author,
     filters.tag,
+    filters.series,
     filters.rating,
+    filters.incomplete,
     sort.key,
     sort.direction,
     view,
@@ -139,7 +150,9 @@ export default function AllBooks() {
       debouncedQuery,
       filters.author,
       filters.tag,
+      filters.series,
       String(filters.rating),
+      filters.incomplete,
       sort.key,
       sort.direction,
     ],
@@ -150,6 +163,8 @@ export default function AllBooks() {
         query: debouncedQuery,
         author: filters.author === ALL_FILTER ? undefined : filters.author,
         tag: filters.tag === ALL_FILTER ? undefined : filters.tag,
+        series: filters.series === ALL_FILTER ? undefined : filters.series,
+        incomplete: filters.incomplete,
         rating: filters.rating === "all" ? undefined : String(filters.rating),
         sortKey: sort.key,
         sortDirection: sort.direction,
@@ -176,8 +191,11 @@ export default function AllBooks() {
     )
   }, [isGroup, allBooksQuery.data, filters, debouncedQuery])
   const groups = useMemo(
-    () => buildAuthorGroups(groupBooks, groupSort),
-    [groupBooks, groupSort],
+    () =>
+      groupBy === "series"
+        ? buildSeriesGroups(groupBooks, groupSort)
+        : buildAuthorGroups(groupBooks, groupSort),
+    [groupBooks, groupSort, groupBy],
   )
   const activeTotal = isGroup ? (allBooksQuery.data?.length ?? total) : total
   const activeFiltered = isGroup ? groupBooks.length : filteredCount
@@ -199,6 +217,15 @@ export default function AllBooks() {
         count: tag.count,
       })),
     [booksQuery.data?.tags],
+  )
+  const series = useMemo<BookOption[]>(
+    () =>
+      (booksQuery.data?.series ?? []).map((item) => ({
+        value: item.name,
+        label: item.name,
+        count: item.count,
+      })),
+    [booksQuery.data?.series],
   )
   const filtersActive = hasActiveFilters(filters) || query.trim() !== ""
 
@@ -223,7 +250,17 @@ export default function AllBooks() {
     groupSort.key === DEFAULT_GROUP_SORT.key &&
     groupSort.direction === DEFAULT_GROUP_SORT.direction
   const sortMenuValue = isGroup ? groupSort.key : sortValue
-  const sortMenuOptions = isGroup ? GROUP_SORT_OPTIONS : sortOptions
+  const groupSortOptions = useMemo(
+    () =>
+      groupBy === "series"
+        ? [
+            { value: "average" as const, label: "系列均分 ↓" },
+            { value: "count" as const, label: "系列作品数 ↓" },
+          ]
+        : GROUP_SORT_OPTIONS,
+    [groupBy],
+  )
+  const sortMenuOptions = isGroup ? groupSortOptions : sortOptions
   const sortMenuActive = isGroup ? !groupSortIsDefault : !sortIsDefault
 
   const changeSort = (key: SortKey) => setSort((current) => nextSort(current, key))
@@ -240,11 +277,16 @@ export default function AllBooks() {
     saveLibraryCols(cols)
   }
 
+  const onlySeries = (name: string) => {
+    setFilters((current) => ({ ...current, series: name }))
+  }
+
   const clearFilters = () => {
     setFilters(EMPTY_BOOK_FILTERS)
     setSort(DEFAULT_BOOK_SORT)
     setGroupSort(DEFAULT_GROUP_SORT)
     setExpandedAuthors(new Set())
+    setSelectedIds(new Set())
     setQuery("")
   }
 
@@ -267,6 +309,26 @@ export default function AllBooks() {
 
   const onlyAuthor = (name: string) => {
     setFilters((current) => ({ ...current, author: name }))
+  }
+
+  const toggleSelected = (id: number) => {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelectPage = (checked: boolean) => {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      for (const book of books) {
+        if (checked) next.add(book.id)
+        else next.delete(book.id)
+      }
+      return next
+    })
   }
 
   const changePage = (next: number) => {
@@ -307,6 +369,41 @@ export default function AllBooks() {
             />
           )}
 
+          {series.length > 0 && (
+            <Dropdown
+              label="筛选系列"
+              value={filters.series}
+              active={filters.series !== ALL_FILTER}
+              onChange={(value) =>
+                setFilters((current) => ({ ...current, series: value }))
+              }
+              options={[
+                { value: ALL_FILTER, label: "全部系列", count: activeTotal },
+                ...series.map((item) => ({
+                  value: item.value,
+                  label: item.label,
+                  count: item.count,
+                })),
+              ]}
+            />
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setFilters((current) => ({ ...current, incomplete: !current.incomplete }))
+            }
+            aria-pressed={filters.incomplete}
+            title="只显示缺少作者、标签或评分的作品"
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12px] transition ${
+              filters.incomplete
+                ? "border-seal/40 bg-seal/10 text-seal"
+                : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+            }`}
+          >
+            待完善
+          </button>
+
           <Dropdown
             label="筛选评分"
             value={String(filters.rating)}
@@ -320,6 +417,23 @@ export default function AllBooks() {
               label: option.label,
             }))}
           />
+
+          {isGroup && (
+            <Dropdown
+              label="分组方式"
+              value={groupBy}
+              onChange={(value) => {
+                const kind: GroupKind = value === "series" ? "series" : "author"
+                setGroupBy(kind)
+                saveGroupKind(kind)
+                setExpandedAuthors(new Set())
+              }}
+              options={[
+                { value: "author", label: "按作者分组" },
+                { value: "series", label: "按系列分组" },
+              ]}
+            />
+          )}
 
           <Dropdown
             label="排序方式"
@@ -452,11 +566,12 @@ export default function AllBooks() {
             <AuthorGroups
               groups={groups}
               expanded={expandedAuthors}
-              filteredAuthor={filters.author}
+              filteredAuthor={groupBy === "series" ? filters.series : filters.author}
               columns={libraryCols}
+              kind={groupBy}
               onToggle={toggleAuthor}
               onToggleAll={toggleAllAuthors}
-              onOnlyAuthor={onlyAuthor}
+              onOnlyAuthor={groupBy === "series" ? onlySeries : onlyAuthor}
             />
           ) : view === "list" ? (
             <BookTable
@@ -464,6 +579,9 @@ export default function AllBooks() {
               sort={sort}
               onSort={changeSort}
               onEdit={setEditingBook}
+              selected={selectedIds}
+              onToggle={toggleSelected}
+              onToggleAll={toggleSelectPage}
             />
           ) : (
             <div
@@ -484,6 +602,58 @@ export default function AllBooks() {
           filtered={filteredCount}
           loading={booksQuery.isFetching}
           onChange={changePage}
+        />
+      )}
+
+      {view === "list" && selectedIds.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
+          <div className="flex items-center gap-2 rounded-full border border-ink/15 bg-paper-deep px-3 py-2 shadow-xl backdrop-blur-xl">
+            <span className="px-1 text-sm tabular-nums text-ink">
+              已选 {selectedIds.size} 部
+            </span>
+            <button
+              type="button"
+              onClick={() => setBatchOpen(true)}
+              className="rounded-full bg-seal px-3.5 py-1.5 text-sm font-medium text-[#12110f] transition hover:opacity-90"
+            >
+              批量编辑
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="rounded-full px-2.5 py-1.5 text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+            >
+              取消选择
+            </button>
+          </div>
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full border border-ink/15 bg-paper-deep px-4 py-2 text-sm text-ink shadow-xl"
+        >
+          {notice}
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="关闭提示"
+            className="ml-3 text-ink-soft hover:text-ink"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {batchOpen && (
+        <BatchEditDialog
+          ids={Array.from(selectedIds)}
+          onClose={() => setBatchOpen(false)}
+          onSaved={(message) => {
+            setNotice(message)
+            window.setTimeout(() => setNotice(null), 4000)
+          }}
         />
       )}
 
@@ -910,20 +1080,40 @@ function BookTable({
   sort,
   onSort,
   onEdit,
+  selected,
+  onToggle,
+  onToggleAll,
 }: {
   books: Book[]
   sort: BookSort
   onSort: (key: SortKey) => void
   onEdit: (book: Book) => void
+  selected: Set<number>
+  onToggle: (id: number) => void
+  onToggleAll: (checked: boolean) => void
 }) {
+  const allSelected = books.length > 0 && books.every((book) => selected.has(book.id))
+  const someSelected = books.some((book) => selected.has(book.id))
   return (
-    <div className="overflow-x-auto rounded-[14px] border border-ink/15 bg-paper-deep/80">
+    <div className="overflow-x-auto rounded-[14px] border border-ink/15 bg-paper-deep/80 [contain:paint]">
       <table
         className="w-full min-w-[620px] border-collapse text-left text-sm"
         aria-label="全部漫画列表"
       >
         <thead className="text-[11px] uppercase tracking-wide text-ink-soft">
           <tr>
+            <th scope="col" className="w-9 px-2 py-2.5">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                ref={(input) => {
+                  if (input) input.indeterminate = someSelected && !allSelected
+                }}
+                onChange={(event) => onToggleAll(event.target.checked)}
+                aria-label="全选本页"
+                className="h-3.5 w-3.5 accent-seal"
+              />
+            </th>
             <SortHeader label="作品" column="title" sort={sort} onSort={onSort} className="w-[38%]" />
             <SortHeader label="作者" column="author" sort={sort} onSort={onSort} />
             <SortHeader label="评分" column="rating" sort={sort} onSort={onSort} />
@@ -955,7 +1145,13 @@ function BookTable({
         </thead>
         <tbody>
           {books.map((book) => (
-            <BookRow key={book.id} book={book} onEdit={onEdit} />
+            <BookRow
+              key={book.id}
+              book={book}
+              onEdit={onEdit}
+              selected={selected.has(book.id)}
+              onToggle={onToggle}
+            />
           ))}
         </tbody>
       </table>
@@ -1000,10 +1196,33 @@ function SortHeader({
   )
 }
 
-function BookRow({ book, onEdit }: { book: Book; onEdit: (book: Book) => void }) {
+function BookRow({
+  book,
+  onEdit,
+  selected,
+  onToggle,
+}: {
+  book: Book
+  onEdit: (book: Book) => void
+  selected: boolean
+  onToggle: (id: number) => void
+}) {
   const label = book.title || book.filename || "未命名"
   return (
-    <tr className="group border-t border-ink/15 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04]">
+    <tr
+      className={`group border-t border-ink/15 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04] ${
+        selected ? "bg-seal/[0.06]" : ""
+      }`}
+    >
+      <td className="px-2 py-2.5">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggle(book.id)}
+          aria-label={`选择 ${label}`}
+          className="h-3.5 w-3.5 accent-seal"
+        />
+      </td>
       <th scope="row" className="max-w-0 px-3 py-2.5 text-left font-normal">
         <Link
           to={`/books/${book.id}`}

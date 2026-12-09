@@ -33,6 +33,7 @@ type AuthorGroupsProps = {
   expanded: Set<string>
   filteredAuthor: string
   columns: ThumbCols
+  kind?: "author" | "series"
   onToggle: (name: string) => void
   onToggleAll: () => void
   onOnlyAuthor: (name: string) => void
@@ -43,6 +44,7 @@ export default function AuthorGroups({
   expanded,
   filteredAuthor,
   columns,
+  kind = "author",
   onToggle,
   onToggleAll,
   onOnlyAuthor,
@@ -54,7 +56,7 @@ export default function AuthorGroups({
     <div>
       <div className="flex items-center justify-between gap-3 px-1.5 pb-2 text-[12px] text-ink-soft">
         <span className="tabular-nums">
-          {groups.length} 位作者 · {totalBooks} 部作品
+          {groups.length} {kind === "series" ? "个系列" : "位作者"} · {totalBooks} 部作品
         </span>
         <button
           type="button"
@@ -74,6 +76,7 @@ export default function AuthorGroups({
             expanded={expanded.has(group.name)}
             filteredAuthor={filteredAuthor}
             columns={columns}
+            kind={kind}
             onToggle={() => onToggle(group.name)}
             onOnlyAuthor={() => onOnlyAuthor(group.name)}
           />
@@ -89,6 +92,7 @@ function AuthorGroupRow({
   expanded,
   filteredAuthor,
   columns,
+  kind,
   onToggle,
   onOnlyAuthor,
 }: {
@@ -97,11 +101,12 @@ function AuthorGroupRow({
   expanded: boolean
   filteredAuthor: string
   columns: ThumbCols
+  kind: "author" | "series"
   onToggle: () => void
   onOnlyAuthor: () => void
 }) {
   const preference = PREFERENCE[group.preference]
-  const contentId = `author-group-${index}`
+  const contentId = `${kind}-group-${index}`
   const headerTone =
     group.preference === "average" || group.preference === "unrated"
       ? "opacity-80 transition hover:opacity-100"
@@ -134,13 +139,19 @@ function AuthorGroupRow({
           </button>
 
           <div className="min-w-0">
-            <Link
-              to={authorPath(group.name)}
-              className="block truncate font-serif text-[15px] font-medium text-ink transition hover:text-seal hover:underline"
-              title={`查看 ${group.name} 的作者页`}
-            >
-              {group.name}
-            </Link>
+            {kind === "author" ? (
+              <Link
+                to={authorPath(group.name)}
+                className="block truncate font-serif text-[15px] font-medium text-ink transition hover:text-seal hover:underline"
+                title={`查看 ${group.name} 的作者页`}
+              >
+                {group.name}
+              </Link>
+            ) : (
+              <span className="block truncate font-serif text-[15px] font-medium text-ink">
+                {group.name}
+              </span>
+            )}
             <span className="text-[11.5px] text-ink-soft">{group.count} 部</span>
           </div>
 
@@ -179,13 +190,13 @@ function AuthorGroupRow({
           >
             {preference.label}
           </span>
-          {filteredAuthor !== group.name && (
+          {filteredAuthor !== group.name && !(kind === "series" && group.name === "未归类") && (
             <button
               type="button"
               onClick={onOnlyAuthor}
               className="rounded-full border border-ink/15 px-2.5 py-0.5 text-[11px] text-ink-soft transition hover:border-seal/40 hover:bg-seal/10 hover:text-seal"
             >
-              只看 TA
+              {kind === "series" ? "只看此系列" : "只看 TA"}
             </button>
           )}
         </div>

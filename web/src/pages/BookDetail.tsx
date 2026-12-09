@@ -19,6 +19,7 @@ import {
   type Page,
   type PagesWriteResult,
 } from "../api/client"
+import AiSuggestDialog from "../components/AiSuggestDialog"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { ConfirmDialog, TextFieldDialog } from "../components/Dialog"
 import {
@@ -131,6 +132,7 @@ export default function BookDetail() {
   const [bookRenameOpen, setBookRenameOpen] = useState(false)
   const [filenameInput, setFilenameInput] = useState("")
   const [bookRenameError, setBookRenameError] = useState<string | null>(null)
+  const [aiOpen, setAiOpen] = useState(false)
   const [trashOpen, setTrashOpen] = useState(false)
   const [trashError, setTrashError] = useState<string | null>(null)
   const [coverLoaded, setCoverLoaded] = useState(false)
@@ -342,6 +344,14 @@ export default function BookDetail() {
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setAiOpen(true)}
+                disabled={writePending}
+                className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
+              >
+                AI 补全
+              </button>
+              <button
+                type="button"
                 onClick={() => setEditing(true)}
                 disabled={writePending}
                 className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
@@ -374,6 +384,8 @@ export default function BookDetail() {
 
           <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
+            {book.series && <InfoRow label="系列" value={book.series} />}
+            {book.volume && <InfoRow label="卷号" value={book.volume} />}
             <InfoRow label="文件大小" value={formatBytes(book.size)} />
             <InfoRow label="文件更新" value={formatDate(book.mtime)} />
             <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
@@ -393,6 +405,14 @@ export default function BookDetail() {
             />
             {book.note && <InfoRow label="备注" value={book.note} />}
           </dl>
+          {book.summary && (
+            <div className="mt-5 rounded-xl border border-ink/15 bg-paper-deep/40 px-4 py-3">
+              <h2 className="text-xs font-medium text-ink-soft">简介</h2>
+              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink">
+                {book.summary}
+              </p>
+            </div>
+          )}
 
         </div>
       </section>
@@ -546,6 +566,16 @@ export default function BookDetail() {
           onChange={setFilenameInput}
           onSubmit={() => void submitBookRename()}
           onClose={() => setBookRenameOpen(false)}
+        />
+      )}
+
+      {aiOpen && (
+        <AiSuggestDialog
+          book={book}
+          onClose={() => setAiOpen(false)}
+          onApplied={(updated) => {
+            queryClient.setQueryData(["book", bookId], updated)
+          }}
         />
       )}
 

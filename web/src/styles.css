@@ -35,6 +35,7 @@
 
 @layer base {
   html {
+    overflow-x: clip;
     background-color: var(--color-paper);
     color: var(--color-ink);
   }
