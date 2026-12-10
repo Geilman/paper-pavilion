@@ -258,110 +258,130 @@ export default function BookDetail() {
   return (
     <div className="space-y-8">
       <section className="min-w-0">
-          <h1 className="break-words font-serif text-2xl font-semibold leading-tight sm:text-3xl">
-            {title}
-          </h1>
-          {book.englishTitle && (
-            <p className="mt-1 font-serif text-base italic text-ink-soft">{book.englishTitle}</p>
-          )}
-          <p className="mt-2 text-sm text-ink-soft">
-            <Link
-              to={authorPath(book.author)}
-              className="transition hover:text-seal hover:underline"
-            >
-              {book.author || "未知作者"}
-            </Link>
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <RatingInput
-              value={book.rating}
-              disabled={metadataMutation.isPending}
-              onRate={(value) => void rate(value)}
-            />
-            <span className="text-xs text-ink-soft">
-              {book.rating > 0 ? `${book.rating} / 5` : "未评分"}
-            </span>
-            {book.tags.length > 0 ? (
-              book.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-soft ring-1 ring-ink/15"
-                >
-                  {tag}
-                </span>
-              ))
-            ) : (
-              <span className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-soft/70">
-                暂无标签
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
+            <h1 className="break-words font-serif text-2xl font-semibold leading-tight sm:text-3xl">
+              {title}
+            </h1>
+            {book.language && (
+              <span className="rounded-full border border-ink/15 bg-paper-deep px-2.5 py-1 text-xs text-ink-soft">
+                {languageLabel(book.language)}
               </span>
             )}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAiOpen(true)}
-                disabled={writePending}
-                className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
-              >
-                AI 补全
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                disabled={writePending}
-                className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-              >
-                编辑信息
-              </button>
-              <button
-                type="button"
-                onClick={openBookRename}
-                disabled={writePending}
-                className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-              >
-                重命名漫画
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTrashError(null)
-                  setTrashOpen(true)
-                }}
-                disabled={writePending}
-                className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
-              >
-                移入回收站
-              </button>
-            </div>
+            {book.uncensored && (
+              <span className="rounded-full bg-seal px-2.5 py-1 text-xs font-medium text-[#12110f]">
+                无修正
+              </span>
+            )}
           </div>
-          {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
-          <p className="mt-1.5 text-[11px] text-ink-soft/65">点击星星评分，再点一次可取消。</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAiOpen(true)}
+              disabled={writePending}
+              className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
+            >
+              AI 补全
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              disabled={writePending}
+              className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+            >
+              编辑信息
+            </button>
+            <button
+              type="button"
+              onClick={openBookRename}
+              disabled={writePending}
+              className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+            >
+              重命名漫画
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTrashError(null)
+                setTrashOpen(true)
+              }}
+              disabled={writePending}
+              className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
+            >
+              移入回收站
+            </button>
+          </div>
+        </div>
+        {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
 
-          <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-            <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
-            <InfoRow label="语言" value={languageLabel(book.language)} />
-            <InfoRow label="无修正" value={book.uncensored ? "是" : "否"} />
-            {book.series && <InfoRow label="系列" value={book.series} />}
-            {book.volume && <InfoRow label="卷号" value={book.volume} />}
-            <InfoRow label="文件大小" value={formatBytes(book.size)} />
-            <InfoRow label="文件更新" value={formatDate(book.mtime)} />
-            <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
-            <InfoRow
-              label="文件名"
-              value={
-                <a
-                  href={downloadUrl(bookId)}
-                  download
-                  title="下载原始文件"
-                  className="underline decoration-ink/25 underline-offset-2 transition hover:text-seal hover:decoration-seal/50"
-                >
-                  {book.filename}
-                </a>
-              }
-              mono
-            />
-            {book.note && <InfoRow label="备注" value={book.note} />}
-          </dl>
+        <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+          <InfoRow
+            label="作者"
+            value={
+              <Link
+                to={authorPath(book.author)}
+                className="transition hover:text-seal hover:underline"
+              >
+                {book.author || "未知作者"}
+              </Link>
+            }
+          />
+          <InfoRow
+            label="评分"
+            value={
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <RatingInput
+                  value={book.rating}
+                  disabled={metadataMutation.isPending}
+                  onRate={(value) => void rate(value)}
+                />
+                <span className="text-xs text-ink-soft">
+                  {book.rating > 0 ? `${book.rating} / 5` : "未评分"}
+                </span>
+              </span>
+            }
+          />
+          <InfoRow
+            label="标签"
+            value={
+              book.tags.length > 0 ? (
+                <span className="flex flex-wrap gap-1.5">
+                  {book.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full bg-ink/5 px-2 py-0.5 text-xs text-ink-soft ring-1 ring-ink/15"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <span className="text-ink-soft/70">暂无标签</span>
+              )
+            }
+          />
+          <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
+          {book.series && <InfoRow label="系列" value={book.series} />}
+          {book.volume && <InfoRow label="卷号" value={book.volume} />}
+          <InfoRow label="文件大小" value={formatBytes(book.size)} />
+          <InfoRow label="文件更新" value={formatDate(book.mtime)} />
+          <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
+          <InfoRow
+            label="文件名"
+            value={
+              <a
+                href={downloadUrl(bookId)}
+                download
+                title="下载原始文件"
+                className="underline decoration-ink/25 underline-offset-2 transition hover:text-seal hover:decoration-seal/50"
+              >
+                {book.filename}
+              </a>
+            }
+            mono
+          />
+          {book.note && <InfoRow label="备注" value={book.note} />}
+        </dl>
 
       </section>
 
@@ -708,13 +728,10 @@ function InfoRow({ label, value, mono = false }: { label: string; value: ReactNo
 function DetailLoading() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="aspect-[182/257] animate-pulse rounded-xl bg-paper-deep/70" />
-        <div className="space-y-3">
-          <div className="h-8 w-2/3 animate-pulse rounded bg-paper-deep/70" />
-          <div className="h-4 w-1/3 animate-pulse rounded bg-paper-deep/60" />
-          <div className="h-28 w-full animate-pulse rounded bg-paper-deep/50" />
-        </div>
+      <div className="space-y-3">
+        <div className="h-8 w-2/3 animate-pulse rounded bg-paper-deep/70" />
+        <div className="h-4 w-1/3 animate-pulse rounded bg-paper-deep/60" />
+        <div className="h-28 w-full animate-pulse rounded bg-paper-deep/50" />
       </div>
     </div>
   )
