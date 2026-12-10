@@ -259,20 +259,10 @@ export default function BookDetail() {
     <div className="space-y-8">
       <section className="min-w-0">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
+          <div className="min-w-0">
             <h1 className="break-words font-serif text-2xl font-semibold leading-tight sm:text-3xl">
               {title}
             </h1>
-            {book.language && (
-              <span className="rounded-full border border-ink/15 bg-paper-deep px-2.5 py-1 text-xs text-ink-soft">
-                {languageLabel(book.language)}
-              </span>
-            )}
-            {book.uncensored && (
-              <span className="rounded-full bg-seal px-2.5 py-1 text-xs font-medium text-[#12110f]">
-                无修正
-              </span>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -315,17 +305,7 @@ export default function BookDetail() {
         {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
 
         <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-          <InfoRow
-            label="作者"
-            value={
-              <Link
-                to={authorPath(book.author)}
-                className="transition hover:text-seal hover:underline"
-              >
-                {book.author || "未知作者"}
-              </Link>
-            }
-          />
+          <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
           <InfoRow
             label="评分"
             value={
@@ -339,6 +319,36 @@ export default function BookDetail() {
                   {book.rating > 0 ? `${book.rating} / 5` : "未评分"}
                 </span>
               </span>
+            }
+          />
+          <InfoRow label="语言" value={languageLabel(book.language)} />
+          <InfoRow label="无修正" value={book.uncensored ? "是" : "否"} />
+          <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
+          <InfoRow label="更新时间" value={formatDate(book.mtime)} />
+          <InfoRow
+            label="文件名称"
+            value={
+              <a
+                href={downloadUrl(bookId)}
+                download
+                title="下载原始文件"
+                className="underline decoration-ink/25 underline-offset-2 transition hover:text-seal hover:decoration-seal/50"
+              >
+                {book.filename}
+              </a>
+            }
+            mono
+          />
+          <InfoRow label="文件大小" value={formatBytes(book.size)} />
+          <InfoRow
+            label="作者"
+            value={
+              <Link
+                to={authorPath(book.author)}
+                className="transition hover:text-seal hover:underline"
+              >
+                {book.author || "未知作者"}
+              </Link>
             }
           />
           <InfoRow
@@ -360,26 +370,8 @@ export default function BookDetail() {
               )
             }
           />
-          <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
           {book.series && <InfoRow label="系列" value={book.series} />}
           {book.volume && <InfoRow label="卷号" value={book.volume} />}
-          <InfoRow label="文件大小" value={formatBytes(book.size)} />
-          <InfoRow label="文件更新" value={formatDate(book.mtime)} />
-          <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
-          <InfoRow
-            label="文件名"
-            value={
-              <a
-                href={downloadUrl(bookId)}
-                download
-                title="下载原始文件"
-                className="underline decoration-ink/25 underline-offset-2 transition hover:text-seal hover:decoration-seal/50"
-              >
-                {book.filename}
-              </a>
-            }
-            mono
-          />
           {book.note && <InfoRow label="备注" value={book.note} />}
         </dl>
 

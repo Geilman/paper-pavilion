@@ -16,7 +16,13 @@ export function RatingStars({ rating }: { rating: number }) {
   )
 }
 
-export default function BookCard({ book }: { book: Book }) {
+export default function BookCard({
+  book,
+  onMenu,
+}: {
+  book: Book
+  onMenu?: (book: Book, x: number, y: number) => void
+}) {
   const location = useLocation()
   const label = book.title || book.filename
   const { from, to } = gradientFor(label)
@@ -27,6 +33,11 @@ export default function BookCard({ book }: { book: Book }) {
       state={{ from: `${location.pathname}${location.search}` }}
       className="group block min-w-0 outline-none"
       aria-label={`查看 ${label}`}
+      onContextMenu={(event) => {
+        if (!onMenu) return
+        event.preventDefault()
+        onMenu(book, event.clientX, event.clientY)
+      }}
     >
       <div
         className="relative aspect-[182/257] overflow-hidden rounded-[10px] bg-paper-deep shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-ink/15 transition duration-300 ease-out group-hover:-translate-y-[5px] group-hover:shadow-[0_18px_32px_-16px_rgba(0,0,0,0.35)] group-focus-visible:ring-2 group-focus-visible:ring-seal"

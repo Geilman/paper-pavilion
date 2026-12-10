@@ -144,7 +144,7 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
+          <label className="block text-sm sm:col-span-2">
             <span className="text-ink-soft">标题</span>
             <input
               autoFocus
@@ -154,30 +154,12 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
               className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
             />
           </label>
-          <label className="block text-sm">
-            <span className="text-ink-soft">作者</span>
-            <input
-              value={form.author}
-              onChange={(event) => setForm({ ...form, author: event.target.value })}
-              placeholder="留空则从文件名解析"
-              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-            />
-          </label>
           <label className="block text-sm sm:col-span-2">
             <span className="text-ink-soft">英文标题</span>
             <input
               value={form.englishTitle}
               onChange={(event) => setForm({ ...form, englishTitle: event.target.value })}
               placeholder="可选，例如：A Silent Voice"
-              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-            />
-          </label>
-          <label className="block text-sm sm:col-span-2">
-            <span className="text-ink-soft">标签</span>
-            <input
-              value={form.tags}
-              onChange={(event) => setForm({ ...form, tags: event.target.value })}
-              placeholder="用逗号分隔，例如：科幻, 冒险"
               className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
             />
           </label>
@@ -195,24 +177,6 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
                 </option>
               ))}
             </select>
-          </label>
-          <label className="block text-sm">
-            <span className="text-ink-soft">系列</span>
-            <input
-              value={form.series}
-              onChange={(event) => setForm({ ...form, series: event.target.value })}
-              placeholder="可选，例如：银河英雄传说"
-              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="text-ink-soft">卷号</span>
-            <input
-              value={form.volume}
-              onChange={(event) => setForm({ ...form, volume: event.target.value })}
-              placeholder="可选，例如：3 或 3.5"
-              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
-            />
           </label>
           <label className="block text-sm">
             <span className="text-ink-soft">语言</span>
@@ -248,6 +212,42 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
                   : "标题含「无修正」时会自动开启"}
               </span>
             </span>
+          </label>
+          <label className="block text-sm">
+            <span className="text-ink-soft">作者</span>
+            <input
+              value={form.author}
+              onChange={(event) => setForm({ ...form, author: event.target.value })}
+              placeholder="留空则从文件名解析"
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="text-ink-soft">系列</span>
+            <input
+              value={form.series}
+              onChange={(event) => setForm({ ...form, series: event.target.value })}
+              placeholder="可选，例如：银河英雄传说"
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="text-ink-soft">卷号</span>
+            <input
+              value={form.volume}
+              onChange={(event) => setForm({ ...form, volume: event.target.value })}
+              placeholder="可选，例如：3 或 3.5"
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
+          </label>
+          <label className="block text-sm sm:col-span-2">
+            <span className="text-ink-soft">标签</span>
+            <input
+              value={form.tags}
+              onChange={(event) => setForm({ ...form, tags: event.target.value })}
+              placeholder="用逗号分隔，例如：科幻, 冒险"
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
           </label>
           <label className="block text-sm sm:col-span-2">
             <span className="text-ink-soft">备注</span>

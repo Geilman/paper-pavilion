@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useLocation, useOutletContext, useSearchParams } from "react-router-dom"
-import { ApiError, fetchBookPage, fetchBooks, type Book } from "../api/client"
+import { ApiError, fetchBookPage, fetchBooks, trashBook, type Book } from "../api/client"
 import AuthorGroups from "../components/AuthorGroups"
 import BatchEditDialog from "../components/BatchEditDialog"
 import BookCard, { RatingStars } from "../components/BookCard"
+import BookContextMenu from "../components/BookContextMenu"
 import BookMetadataDialog from "../components/BookMetadataDialog"
+import { Dialog } from "../components/Dialog"
 import { authorPath } from "../lib/authors"
 import {
   DEFAULT_GROUP_SORT,
@@ -87,6 +89,7 @@ const SORT_LABELS: Record<SortKey, string> = {
 
 export default function AllBooks() {
   const { view } = useOutletContext<BooksOutletContext>()
+  const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get("q") ?? ""
   const searchRef = useRef<HTMLInputElement | null>(null)
@@ -102,7 +105,32 @@ export default function AllBooks() {
   const [batchOpen, setBatchOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [expandedAuthors, setExpandedAuthors] = useState<Set<string>>(new Set())
+  const [menu, setMenu] = useState<{ book: Book; x: number; y: number } | null>(null)
+  const [deletingBook, setDeletingBook] = useState<Book | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE
+
+  const trashMutation = useMutation({
+    mutationFn: (book: Book) => trashBook(book.id),
+    onSuccess: (_, book) => {
+      queryClient.removeQueries({ queryKey: ["book", book.id] })
+      void queryClient.invalidateQueries({ queryKey: ["books"] })
+      void queryClient.invalidateQueries({ queryKey: ["authors"] })
+      void queryClient.invalidateQueries({ queryKey: ["tags"] })
+      void queryClient.invalidateQueries({ queryKey: ["continue"] })
+      setDeletingBook(null)
+      setDeleteError(null)
+      setNotice(`已移入回收站：${book.title || book.filename}`)
+      window.setTimeout(() => setNotice(null), 4000)
+    },
+    onError: (error) => {
+      setDeleteError(error instanceof ApiError ? error.message : "删除失败，请稍后重试")
+    },
+  })
+
+  const openBookMenu = (book: Book, x: number, y: number) => {
+    setMenu({ book, x, y })
+  }
 
   const setQuery = (next: string) => {
     const params = new URLSearchParams(searchParams)
@@ -602,6 +630,7 @@ export default function AllBooks() {
               onToggle={toggleAuthor}
               onToggleAll={toggleAllAuthors}
               onOnlyAuthor={groupBy === "series" ? onlySeries : onlyAuthor}
+              onMenu={openBookMenu}
             />
           ) : view === "list" ? (
             <BookTable
@@ -612,13 +641,14 @@ export default function AllBooks() {
               selected={selectedIds}
               onToggle={toggleSelected}
               onToggleAll={toggleSelectPage}
+              onMenu={openBookMenu}
             />
           ) : (
             <div
               className={`grid ${libraryGridClass(libraryCols)} gap-x-3.5 gap-y-[18px] sm:gap-x-[22px] sm:gap-y-[30px]`}
             >
               {books.map((book) => (
-                <BookCard key={book.id} book={book} />
+                <BookCard key={book.id} book={book} onMenu={openBookMenu} />
               ))}
             </div>
           )}
@@ -685,6 +715,66 @@ export default function AllBooks() {
             window.setTimeout(() => setNotice(null), 4000)
           }}
         />
+      )}
+
+      {menu && (
+        <BookContextMenu
+          book={menu.book}
+          x={menu.x}
+          y={menu.y}
+          onEdit={() => {
+            setEditingBook(menu.book)
+            setMenu(null)
+          }}
+          onDelete={() => {
+            setDeleteError(null)
+            setDeletingBook(menu.book)
+            setMenu(null)
+          }}
+          onClose={() => setMenu(null)}
+        />
+      )}
+
+      {deletingBook && (
+        <Dialog
+          title="移入回收站"
+          onClose={() => {
+            if (!trashMutation.isPending) setDeletingBook(null)
+          }}
+          dismissable={!trashMutation.isPending}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDeletingBook(null)}
+                disabled={trashMutation.isPending}
+                className="rounded-full px-4 py-2 text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => trashMutation.mutate(deletingBook)}
+                disabled={trashMutation.isPending}
+                className="rounded-full bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
+              >
+                {trashMutation.isPending ? "正在移动…" : "移入回收站"}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm leading-relaxed text-ink">
+            确定删除《{deletingBook.title || deletingBook.filename}》？
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+            文件会移到书库回收站，可稍后在设置页恢复。
+          </p>
+          {deleteError && (
+            <p role="alert" className="mt-3 rounded-lg bg-seal/10 px-3 py-2 text-xs text-seal">
+              {deleteError}
+            </p>
+          )}
+        </Dialog>
       )}
 
       {editingBook && (
@@ -1113,6 +1203,7 @@ function BookTable({
   selected,
   onToggle,
   onToggleAll,
+  onMenu,
 }: {
   books: Book[]
   sort: BookSort
@@ -1121,6 +1212,7 @@ function BookTable({
   selected: Set<number>
   onToggle: (id: number) => void
   onToggleAll: (checked: boolean) => void
+  onMenu: (book: Book, x: number, y: number) => void
 }) {
   const allSelected = books.length > 0 && books.every((book) => selected.has(book.id))
   const someSelected = books.some((book) => selected.has(book.id))
@@ -1181,6 +1273,7 @@ function BookTable({
               onEdit={onEdit}
               selected={selected.has(book.id)}
               onToggle={onToggle}
+              onMenu={onMenu}
             />
           ))}
         </tbody>
@@ -1231,11 +1324,13 @@ function BookRow({
   onEdit,
   selected,
   onToggle,
+  onMenu,
 }: {
   book: Book
   onEdit: (book: Book) => void
   selected: boolean
   onToggle: (id: number) => void
+  onMenu: (book: Book, x: number, y: number) => void
 }) {
   const location = useLocation()
   const label = book.title || book.filename || "未命名"
@@ -1244,6 +1339,10 @@ function BookRow({
       className={`group border-t border-ink/15 transition hover:bg-ink/[0.035] dark:hover:bg-white/[0.04] ${
         selected ? "bg-seal/[0.06]" : ""
       }`}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onMenu(book, event.clientX, event.clientY)
+      }}
     >
       <td className="px-2 py-2.5">
         <input

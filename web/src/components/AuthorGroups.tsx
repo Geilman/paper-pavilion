@@ -37,6 +37,7 @@ type AuthorGroupsProps = {
   onToggle: (name: string) => void
   onToggleAll: () => void
   onOnlyAuthor: (name: string) => void
+  onMenu?: (book: Book, x: number, y: number) => void
 }
 
 export default function AuthorGroups({
@@ -48,6 +49,7 @@ export default function AuthorGroups({
   onToggle,
   onToggleAll,
   onOnlyAuthor,
+  onMenu,
 }: AuthorGroupsProps) {
   const allExpanded = groups.length > 0 && groups.every((group) => expanded.has(group.name))
   const totalBooks = groups.reduce((sum, group) => sum + group.count, 0)
@@ -79,6 +81,7 @@ export default function AuthorGroups({
             kind={kind}
             onToggle={() => onToggle(group.name)}
             onOnlyAuthor={() => onOnlyAuthor(group.name)}
+            onMenu={onMenu}
           />
         ))}
       </div>
@@ -95,6 +98,7 @@ function AuthorGroupRow({
   kind,
   onToggle,
   onOnlyAuthor,
+  onMenu,
 }: {
   group: AuthorGroup
   index: number
@@ -104,6 +108,7 @@ function AuthorGroupRow({
   kind: "author" | "series"
   onToggle: () => void
   onOnlyAuthor: () => void
+  onMenu?: (book: Book, x: number, y: number) => void
 }) {
   const preference = PREFERENCE[group.preference]
   const contentId = `${kind}-group-${index}`
@@ -208,7 +213,7 @@ function AuthorGroupRow({
           className={`grid ${libraryGridClass(columns)} gap-x-3.5 gap-y-[18px] pb-5 pt-3 sm:gap-x-5 sm:pl-9`}
         >
           {group.books.map((book) => (
-            <BookCard key={book.id} book={book} />
+            <BookCard key={book.id} book={book} onMenu={onMenu} />
           ))}
         </div>
       )}
