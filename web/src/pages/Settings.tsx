@@ -36,6 +36,14 @@ function messageOf(error: unknown, fallback: string): string {
 
 type TrashAction = { kind: "restore" | "delete"; item: TrashItem }
 
+const SECTIONS = [
+  { id: "settings-scan", label: "扫描" },
+  { id: "settings-tags", label: "标签" },
+  { id: "settings-ai", label: "AI" },
+  { id: "settings-account", label: "账户" },
+  { id: "settings-trash", label: "回收站" },
+]
+
 export default function Settings() {
   const queryClient = useQueryClient()
   const scanQuery = useQuery({
@@ -126,11 +134,26 @@ export default function Settings() {
     <div className="space-y-8">
       <header>
         <p className="text-sm text-ink-soft">扫描书库、整理标签、配置 AI 元数据助手与账户访问。</p>
+        <nav
+          aria-label="设置分区"
+          className="sticky top-2 z-10 mt-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-ink/15 bg-paper-deep p-1 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)]"
+        >
+          {SECTIONS.map((section) => (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              className="rounded-full px-3 py-1.5 text-[12px] text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+            >
+              {section.label}
+            </a>
+          ))}
+        </nav>
       </header>
 
       <section
+        id="settings-scan"
         aria-labelledby="scan-heading"
-        className="rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -212,7 +235,7 @@ export default function Settings() {
                 type="button"
                 onClick={() => void startScan()}
                 disabled={running || scanMutation.isPending}
-                className="rounded-full bg-ink px-5 py-2 text-sm text-paper transition hover:opacity-85 disabled:cursor-wait disabled:opacity-50"
+                className="rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
               >
                 {scanMutation.isPending
                   ? "提交中…"
@@ -228,15 +251,22 @@ export default function Settings() {
         )}
       </section>
 
-      <SettingsTags />
+      <div id="settings-tags" className="scroll-mt-20">
+        <SettingsTags />
+      </div>
 
-      <SettingsAI />
+      <div id="settings-ai" className="scroll-mt-20">
+        <SettingsAI />
+      </div>
 
-      <SettingsAccount />
+      <div id="settings-account" className="scroll-mt-20">
+        <SettingsAccount />
+      </div>
 
       <section
+        id="settings-trash"
         aria-labelledby="trash-heading"
-        className="rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -363,7 +393,7 @@ function TrashRow({
           type="button"
           onClick={onDelete}
           disabled={disabled}
-          className="flex-1 rounded-full border border-seal/30 px-3 py-1.5 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50 sm:flex-none"
+          className="flex-1 rounded-full border border-red-700/25 px-3 py-1.5 text-xs text-red-700 transition hover:bg-red-700/10 disabled:opacity-50 dark:border-red-300/25 dark:text-red-300 dark:hover:bg-red-300/10 sm:flex-none"
         >
           永久删除
         </button>

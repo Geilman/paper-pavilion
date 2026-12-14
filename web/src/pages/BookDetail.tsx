@@ -269,7 +269,7 @@ export default function BookDetail() {
               type="button"
               onClick={() => setAiOpen(true)}
               disabled={writePending}
-              className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
+              className="rounded-full border border-seal/40 bg-seal/10 px-3 py-1 text-xs text-seal transition hover:bg-seal/15 disabled:opacity-50"
             >
               AI 补全
             </button>
@@ -277,7 +277,7 @@ export default function BookDetail() {
               type="button"
               onClick={() => setEditing(true)}
               disabled={writePending}
-              className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+              className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
             >
               编辑信息
             </button>
@@ -296,7 +296,7 @@ export default function BookDetail() {
                 setTrashOpen(true)
               }}
               disabled={writePending}
-              className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
+              className="rounded-full border border-red-700/25 px-3 py-1 text-xs text-red-700 transition hover:bg-red-700/10 disabled:opacity-50 dark:border-red-300/25 dark:text-red-300 dark:hover:bg-red-300/10"
             >
               移入回收站
             </button>
@@ -698,7 +698,7 @@ function PageThumb({
               setMenuOpen(false)
               onDelete(page)
             }}
-            className="block w-full rounded px-2 py-1.5 text-left text-xs text-seal transition hover:bg-seal/10 disabled:cursor-not-allowed disabled:text-ink-soft/40 disabled:hover:bg-transparent"
+            className="block w-full rounded px-2 py-1.5 text-left text-xs text-red-700 transition hover:bg-red-700/10 disabled:cursor-not-allowed disabled:text-ink-soft/40 disabled:hover:bg-transparent dark:text-red-300 dark:hover:bg-red-300/10"
           >
             删除页
           </button>

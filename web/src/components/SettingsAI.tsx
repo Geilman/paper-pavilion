@@ -110,16 +110,33 @@ export default function SettingsAI() {
             建议只在书详情页逐项确认后写入，不会自动修改元数据。
           </p>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.enabled}
-            onChange={(event) => setForm({ ...form, enabled: event.target.checked })}
-            className="h-4 w-4 accent-seal"
-          />
-          启用
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={`rounded-full px-2.5 py-1 text-[11px] ring-1 ${
+              form.enabled
+                ? "bg-seal/10 text-seal ring-seal/20"
+                : "bg-ink/5 text-ink-soft ring-ink/15"
+            }`}
+          >
+            {form.enabled ? "已启用" : "未启用"}
+          </span>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.enabled}
+              onChange={(event) => setForm({ ...form, enabled: event.target.checked })}
+              className="h-4 w-4 accent-seal"
+            />
+            启用
+          </label>
+        </div>
       </div>
+
+      {!form.enabled && (
+        <p className="mt-3 rounded-lg border border-dashed border-ink/15 px-3 py-2 text-xs text-ink-soft">
+          可先填写配置；勾选「启用」并保存后，书详情页才会显示 AI 补全入口。
+        </p>
+      )}
 
       {settingsQuery.isError ? (
         <div className="mt-4 rounded-xl border border-dashed border-ink/20 px-4 py-8 text-center">
@@ -213,7 +230,7 @@ export default function SettingsAI() {
               type="button"
               onClick={() => void saveMutation.mutateAsync().catch(() => undefined)}
               disabled={pending}
-              className="rounded-full bg-ink px-5 py-2 text-sm text-paper transition hover:opacity-85 disabled:opacity-50"
+              className="rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
             >
               {saveMutation.isPending ? "保存中…" : "保存设置"}
             </button>

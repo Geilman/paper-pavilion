@@ -70,8 +70,8 @@ const SORT_OPTIONS: { value: string; label: string }[] = [
 ]
 
 const GROUP_SORT_OPTIONS: { value: GroupSortKey; label: string }[] = [
-  { value: "average", label: "作者均分 ↓" },
-  { value: "count", label: "作者作品数 ↓" },
+  { value: "average", label: "均分 ↓" },
+  { value: "count", label: "作品数 ↓" },
 ]
 
 const LIBRARY_COLUMN_OPTIONS: { value: string; label: string }[] = [6, 8, 10].map(
@@ -108,6 +108,7 @@ export default function AllBooks() {
   const [menu, setMenu] = useState<{ book: Book; x: number; y: number } | null>(null)
   const [deletingBook, setDeletingBook] = useState<Book | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE
 
   const trashMutation = useMutation({
@@ -269,6 +270,14 @@ export default function AllBooks() {
     [booksQuery.data?.languages],
   )
   const filtersActive = hasActiveFilters(filters) || query.trim() !== ""
+  const activeFilterCount = [
+    filters.author !== ALL_FILTER,
+    filters.tag !== ALL_FILTER,
+    filters.series !== ALL_FILTER,
+    filters.language !== ALL_FILTER,
+    filters.rating !== "all",
+    filters.incomplete,
+  ].filter(Boolean).length
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount)
@@ -295,8 +304,8 @@ export default function AllBooks() {
     () =>
       groupBy === "series"
         ? [
-            { value: "average" as const, label: "系列均分 ↓" },
-            { value: "count" as const, label: "系列作品数 ↓" },
+            { value: "average" as const, label: "均分 ↓" },
+            { value: "count" as const, label: "作品数 ↓" },
           ]
         : GROUP_SORT_OPTIONS,
     [groupBy],
@@ -328,6 +337,7 @@ export default function AllBooks() {
     setGroupSort(DEFAULT_GROUP_SORT)
     setExpandedAuthors(new Set())
     setSelectedIds(new Set())
+    setMobileFiltersOpen(false)
     setQuery("")
   }
 
@@ -380,7 +390,12 @@ export default function AllBooks() {
   return (
     <div className="space-y-5">
       <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[26px] border border-ink/15 bg-paper-deep px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div
+          id="library-filters"
+          className={`${
+            mobileFiltersOpen ? "flex" : "hidden"
+          } order-3 w-full min-w-0 flex-wrap items-center gap-1.5 sm:order-none sm:flex sm:w-auto`}
+        >
           <AuthorPicker
             authors={authors}
             selected={filters.author}
@@ -534,7 +549,57 @@ export default function AllBooks() {
           </button>
         </div>
 
-        <div className="relative ml-auto flex w-full items-center transition-[width] sm:w-[240px] sm:shrink-0 sm:focus-within:w-[295px]">
+        <div className="order-2 flex w-full items-center gap-2 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((open) => !open)}
+            aria-expanded={mobileFiltersOpen}
+            aria-controls="library-filters"
+            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[12px] transition ${
+              mobileFiltersOpen || activeFilterCount > 0
+                ? "border-seal/40 bg-seal/10 text-seal"
+                : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+            }`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M3 5h18M6 12h12M10 19h4" />
+            </svg>
+            筛选
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-seal px-1.5 text-[10px] font-medium tabular-nums text-[#12110f]">
+                {activeFilterCount}
+              </span>
+            )}
+            <svg
+              viewBox="0 0 24 24"
+              className={`h-3 w-3 transition-transform ${mobileFiltersOpen ? "rotate-180" : ""}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="h-9 rounded-full px-2.5 text-[12px] text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+            >
+              清除筛选
+            </button>
+          )}
+        </div>
+
+        <div className="relative order-1 ml-auto flex w-full items-center sm:order-none sm:w-[220px] sm:shrink-0">
           <svg
             viewBox="0 0 24 24"
             className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-ink-soft/70"
@@ -1219,7 +1284,7 @@ function BookTable({
   return (
     <div className="overflow-x-auto rounded-[14px] border border-ink/15 bg-paper-deep/80 [contain:paint]">
       <table
-        className="w-full min-w-[620px] border-collapse text-left text-sm"
+        className="w-full min-w-[320px] border-collapse text-left text-sm"
         aria-label="全部漫画列表"
       >
         <thead className="text-[11px] uppercase tracking-wide text-ink-soft">
@@ -1236,9 +1301,27 @@ function BookTable({
                 className="h-3.5 w-3.5 accent-seal"
               />
             </th>
-            <SortHeader label="作品" column="title" sort={sort} onSort={onSort} className="w-[38%]" />
-            <SortHeader label="作者" column="author" sort={sort} onSort={onSort} />
-            <SortHeader label="评分" column="rating" sort={sort} onSort={onSort} />
+            <SortHeader
+              label="作品"
+              column="title"
+              sort={sort}
+              onSort={onSort}
+              className="w-auto sm:w-[38%]"
+            />
+            <SortHeader
+              label="作者"
+              column="author"
+              sort={sort}
+              onSort={onSort}
+              className="hidden sm:table-cell"
+            />
+            <SortHeader
+              label="评分"
+              column="rating"
+              sort={sort}
+              onSort={onSort}
+              className="hidden sm:table-cell"
+            />
             <SortHeader
               label="页数"
               column="pageCount"
@@ -1362,8 +1445,22 @@ function BookRow({
         >
           {label}
         </Link>
+        <div className="mt-1 flex min-w-0 items-center gap-2 sm:hidden">
+          <span className="max-w-[7rem] truncate text-[11px] text-ink-soft">
+            {book.author || "未知作者"}
+          </span>
+          <RatingStars rating={book.rating} />
+          <span className="text-[10px] tabular-nums text-ink-soft/80">
+            {book.rating > 0 ? book.rating : "—"}
+          </span>
+          {book.tags.length > 0 && (
+            <span className="max-w-[6rem] truncate rounded-full bg-ink/5 px-1.5 py-0.5 text-[10px] text-ink-soft">
+              #{book.tags[0]}
+            </span>
+          )}
+        </div>
       </th>
-      <td className="px-3 py-2.5 text-ink-soft">
+      <td className="hidden px-3 py-2.5 text-ink-soft sm:table-cell">
         <Link
           to={authorPath(book.author)}
           className="block max-w-[10rem] truncate transition hover:text-seal hover:underline"
@@ -1371,7 +1468,7 @@ function BookRow({
           {book.author || "未知作者"}
         </Link>
       </td>
-      <td className="whitespace-nowrap px-3 py-2.5">
+      <td className="hidden whitespace-nowrap px-3 py-2.5 sm:table-cell">
         <div className="flex items-center gap-1.5">
           <RatingStars rating={book.rating} />
           <span className="text-[11px] tabular-nums text-ink-soft">

@@ -16,7 +16,6 @@ import {
 import {
   FIT_LABELS,
   clampPage,
-  nextFit,
   nextPage,
   pageFromName,
   pageLabel,
@@ -129,6 +128,7 @@ export default function Reader() {
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [chrome, setChrome] = useState(true)
+  const [displayOpen, setDisplayOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -137,6 +137,7 @@ export default function Reader() {
   const layoutTouched = useRef(false)
   const latestPage = useRef({ page: 0, name: "" })
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const displayRef = useRef<HTMLDivElement | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null)
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
@@ -327,11 +328,12 @@ export default function Reader() {
   }, [bookId, page, total, bookMtime])
 
   useEffect(() => {
+    if (displayOpen) return
     const media = window.matchMedia("(max-width: 767px)")
     if (!media.matches) return
     const timer = window.setTimeout(() => setChrome(false), 3200)
     return () => window.clearTimeout(timer)
-  }, [chrome, page])
+  }, [chrome, page, displayOpen])
 
   useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement))
@@ -401,6 +403,11 @@ export default function Reader() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return
+      if (displayOpen && event.key === "Escape") {
+        event.preventDefault()
+        setDisplayOpen(false)
+        return
+      }
       const navigationKeys = [
         "ArrowRight",
         "ArrowLeft",
@@ -489,7 +496,18 @@ export default function Reader() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [direction, goNext, goPrev, goTo, total, navigate, zoom, scrollMode, bookId])
+  }, [direction, displayOpen, goNext, goPrev, goTo, total, navigate, zoom, scrollMode, bookId])
+
+  useEffect(() => {
+    if (!displayOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (displayRef.current && !displayRef.current.contains(event.target as Node)) {
+        setDisplayOpen(false)
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown)
+    return () => document.removeEventListener("pointerdown", onPointerDown)
+  }, [displayOpen])
 
   useEffect(() => {
     const element = stageRef.current
@@ -720,7 +738,7 @@ export default function Reader() {
           chrome ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-1 text-sm">
+        <div className="mx-auto flex max-w-4xl flex-nowrap items-center justify-center gap-0.5 text-sm">
           {!scrollMode && (
             <>
               <ToolButton label="上一页" hint="←" onClick={goPrev} disabled={spread[0] === 0} />
@@ -730,7 +748,7 @@ export default function Reader() {
                 onClick={goNext}
                 disabled={spread[spread.length - 1] >= total - 1}
               />
-              <span className="mx-1 h-5 w-px bg-white/15" />
+              <span className="mx-0.5 h-5 w-px bg-white/15" />
             </>
           )}
           <ToolButton
@@ -751,47 +769,86 @@ export default function Reader() {
             active={layout === "scroll"}
             onClick={toggleScroll}
           />
-          {scrollMode && (
-            <>
-              <span className="mx-1 h-5 w-px bg-white/15" />
-              {(Object.keys(SCROLL_FIT_LABELS) as ScrollFit[]).map((value) => (
-                <ToolButton
-                  key={value}
-                  label={SCROLL_FIT_LABELS[value]}
-                  hint="显示"
-                  active={scrollFit === value}
-                  onClick={() => setScrollFit(value)}
-                />
-              ))}
-            </>
-          )}
-          {!scrollMode && (
-            <>
-              <span className="mx-1 h-5 w-px bg-white/15" />
-              <ToolButton
-                label={direction === "rtl" ? "从右向左" : "从左向右"}
-                hint="方向"
-                onClick={() => void toggleDirection()}
-              />
-              <ToolButton label={FIT_LABELS[fit]} hint="显示" onClick={() => setFit(nextFit(fit))} />
-              <ToolButton
-                label="缩小"
-                hint="−"
-                onClick={() => zoomBy(-0.25)}
-                disabled={zoom <= MIN_ZOOM}
-              />
-              <span className="min-w-12 text-center text-xs tabular-nums text-white/65">
-                {Math.round(zoom * 100)}%
-              </span>
-              <ToolButton
-                label="放大"
-                hint="+"
-                onClick={() => zoomBy(0.25)}
-                disabled={zoom >= MAX_ZOOM}
-              />
-            </>
-          )}
-          <span className="mx-1 h-5 w-px bg-white/15" />
+          <span className="mx-0.5 h-5 w-px bg-white/15" />
+          <div ref={displayRef} className="relative">
+            <ToolButton
+              label="显示"
+              hint="显示设置"
+              active={displayOpen}
+              onClick={() => {
+                setChrome(true)
+                setDisplayOpen((open) => !open)
+              }}
+            />
+            {displayOpen && (
+              <div className="absolute bottom-full right-0 z-40 mb-2 w-64 rounded-2xl border border-white/15 bg-[#171512]/95 p-3 text-white shadow-2xl backdrop-blur-xl">
+                <p className="px-1 text-[10px] uppercase tracking-[0.16em] text-white/45">
+                  阅读方向
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void toggleDirection()}
+                  className="mt-1 flex w-full items-center justify-between rounded-lg bg-white/5 px-2.5 py-2 text-xs text-white/80 transition hover:bg-white/10"
+                >
+                  <span>{direction === "rtl" ? "从右向左" : "从左向右"}</span>
+                  <span className="text-white/40">点击切换</span>
+                </button>
+
+                <div className="my-3 h-px bg-white/10" />
+
+                <p className="px-1 text-[10px] uppercase tracking-[0.16em] text-white/45">
+                  {scrollMode ? "滚动显示" : "页面适配"}
+                </p>
+                <div className="mt-1 grid grid-cols-2 gap-1">
+                  {scrollMode
+                    ? (Object.keys(SCROLL_FIT_LABELS) as ScrollFit[]).map((value) => (
+                        <DisplayOption
+                          key={value}
+                          label={SCROLL_FIT_LABELS[value]}
+                          active={scrollFit === value}
+                          onClick={() => setScrollFit(value)}
+                        />
+                      ))
+                    : (Object.keys(FIT_LABELS) as FitMode[]).map((value) => (
+                        <DisplayOption
+                          key={value}
+                          label={FIT_LABELS[value]}
+                          active={fit === value}
+                          onClick={() => setFit(value)}
+                        />
+                      ))}
+                </div>
+
+                {!scrollMode && (
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="px-1 text-[10px] uppercase tracking-[0.16em] text-white/45">
+                      缩放
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <DisplayOption
+                        label="−"
+                        onClick={() => zoomBy(-0.25)}
+                        disabled={zoom <= MIN_ZOOM}
+                      />
+                      <button
+                        type="button"
+                        onClick={resetZoom}
+                        className="min-w-14 rounded-lg px-2 py-1.5 text-center text-xs tabular-nums text-white/70 transition hover:bg-white/10 hover:text-white"
+                      >
+                        {Math.round(zoom * 100)}%
+                      </button>
+                      <DisplayOption
+                        label="+"
+                        onClick={() => zoomBy(0.25)}
+                        disabled={zoom >= MAX_ZOOM}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <span className="mx-0.5 h-5 w-px bg-white/15" />
           <ToolButton label="页面" hint="t" onClick={() => navigate(`/books/${bookId}`)} />
         </div>
         <div className="mx-auto mt-2 h-0.5 max-w-4xl overflow-hidden rounded-full bg-white/15">
@@ -808,6 +865,34 @@ export default function Reader() {
         </div>
       )}
     </div>
+  )
+}
+
+function DisplayOption({
+  label,
+  onClick,
+  active = false,
+  disabled = false,
+}: {
+  label: string
+  onClick: () => void
+  active?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
+      className={`rounded-lg px-2 py-1.5 text-xs transition disabled:cursor-default disabled:opacity-30 ${
+        active
+          ? "bg-white/20 text-white"
+          : "text-white/70 hover:bg-white/10 hover:text-white"
+      }`}
+    >
+      {label}
+    </button>
   )
 }
 

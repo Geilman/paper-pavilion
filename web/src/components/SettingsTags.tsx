@@ -139,7 +139,7 @@ export default function SettingsTags() {
                   setError(null)
                   setDeleting(tag)
                 }}
-                className="rounded-md px-2 py-1 text-xs text-seal transition hover:bg-seal/10"
+                className="rounded-md px-2 py-1 text-xs text-red-700 transition hover:bg-red-700/10 dark:text-red-300 dark:hover:bg-red-300/10"
               >
                 删除
               </button>

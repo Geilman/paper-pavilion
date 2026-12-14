@@ -134,7 +134,7 @@ export default function SettingsAccount() {
           <button
             type="submit"
             disabled={passwordMutation.isPending}
-            className="justify-self-start rounded-full bg-ink px-5 py-2 text-sm text-paper transition hover:opacity-85 disabled:cursor-wait disabled:opacity-50"
+            className="justify-self-start rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
           >
             {passwordMutation.isPending ? "保存中…" : "修改密码"}
           </button>
