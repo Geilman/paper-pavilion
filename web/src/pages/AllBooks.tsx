@@ -578,7 +578,7 @@ export default function AllBooks() {
             placeholder="搜索书名或作者…"
             className="h-9 w-full rounded-full border border-ink/15 bg-paper pl-8 pr-9 text-[19.5px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)]"
           />
-          {query ? (
+          {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
@@ -588,10 +588,6 @@ export default function AllBooks() {
             >
               ×
             </button>
-          ) : (
-            <span className="pointer-events-none absolute right-2.5 hidden rounded border border-ink/15 bg-paper px-1.5 text-[16.5px] text-ink-soft/70 sm:block">
-              /
-            </span>
           )}
         </div>
       </div>
