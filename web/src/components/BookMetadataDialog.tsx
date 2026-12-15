@@ -1,8 +1,9 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   ApiError,
   coverUrl,
+  renameBook,
   updateBookMetadata,
   type Book,
   type BookLanguage,
@@ -10,10 +11,12 @@ import {
 } from "../api/client"
 import { LANGUAGE_OPTIONS } from "../lib/languages"
 import { hasUncensoredMark } from "../lib/uncensored"
+import { validateBookFilename } from "../lib/validation"
 import BookCoverPanel from "./BookCoverPanel"
 import { Dialog } from "./Dialog"
 
 type EditForm = {
+  filename: string
   title: string
   englishTitle: string
   author: string
@@ -36,6 +39,7 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
   const queryClient = useQueryClient()
   const formId = useId()
   const [form, setForm] = useState<EditForm>(() => ({
+    filename: book.filename,
     title: book.titleOverride,
     englishTitle: book.englishTitle,
     author: book.authorOverride,
@@ -49,9 +53,20 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
   }))
   const [formError, setFormError] = useState<string | null>(null)
   const [coverOpen, setCoverOpen] = useState(false)
+  const savedFilenameRef = useRef(book.filename)
   const autoUncensored = hasUncensoredMark(form.title.trim() || book.title || book.filename)
   const mutation = useMutation({
-    mutationFn: (patch: BookMetadataPatch) => updateBookMetadata(book.id, patch),
+    mutationFn: async ({ filename, patch }: { filename: string; patch: BookMetadataPatch }) => {
+      if (filename !== savedFilenameRef.current) {
+        const renamed = await renameBook(book.id, filename)
+        savedFilenameRef.current = filename
+        queryClient.setQueryData(["book", book.id], renamed)
+        void queryClient.invalidateQueries({ queryKey: ["books"] })
+        void queryClient.invalidateQueries({ queryKey: ["authors"] })
+        void queryClient.invalidateQueries({ queryKey: ["continue"] })
+      }
+      return updateBookMetadata(book.id, patch)
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(["book", book.id], updated)
       void queryClient.invalidateQueries({ queryKey: ["books"] })
@@ -61,6 +76,14 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
   })
 
   const save = async () => {
+    const filename = form.filename.trim()
+    if (filename !== savedFilenameRef.current) {
+      const invalid = validateBookFilename(filename)
+      if (invalid) {
+        setFormError(invalid)
+        return
+      }
+    }
     const tags = form.tags
       .split(/[,，]/)
       .map((tag) => tag.trim())
@@ -68,16 +91,19 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
     setFormError(null)
     try {
       const updated = await mutation.mutateAsync({
-        title: form.title.trim(),
-        englishTitle: form.englishTitle.trim(),
-        author: form.author.trim(),
-        tags,
-        rating: form.rating,
-        series: form.series.trim(),
-        volume: form.volume.trim(),
-        language: form.language,
-        uncensored: autoUncensored || form.uncensored,
-        note: form.note.trim(),
+        filename,
+        patch: {
+          title: form.title.trim(),
+          englishTitle: form.englishTitle.trim(),
+          author: form.author.trim(),
+          tags,
+          rating: form.rating,
+          series: form.series.trim(),
+          volume: form.volume.trim(),
+          language: form.language,
+          uncensored: autoUncensored || form.uncensored,
+          note: form.note.trim(),
+        },
       })
       onSaved?.(updated)
       onClose()
@@ -153,6 +179,18 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
               placeholder={book.title || "留空则使用解析标题"}
               className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
             />
+          </label>
+          <label className="block text-sm sm:col-span-2">
+            <span className="text-ink-soft">文件名</span>
+            <input
+              value={form.filename}
+              onChange={(event) => setForm({ ...form, filename: event.target.value })}
+              placeholder="文件名.zip"
+              className="mt-1 w-full rounded-lg border border-ink/15 bg-paper px-3 py-2 text-ink outline-none transition focus:border-ink/40"
+            />
+            <span className="mt-1 block text-xs text-ink-soft">
+              重命名漫画文件；只支持 .zip 或 .cbz，阅读进度会保留。
+            </span>
           </label>
           <label className="block text-sm sm:col-span-2">
             <span className="text-ink-soft">英文标题</span>

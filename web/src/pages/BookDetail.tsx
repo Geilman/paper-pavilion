@@ -9,7 +9,6 @@ import {
   fetchPages,
   fetchProgress,
   pageImageUrl,
-  renameBook,
   renamePage,
   trashBook,
   updateBookMetadata,
@@ -28,11 +27,7 @@ import {
 import { authorPath } from "../lib/authors"
 import { languageLabel } from "../lib/languages"
 import { formatBytes, formatDate } from "../lib/utils"
-import {
-  pageBaseName,
-  validateBookFilename,
-  validatePageName,
-} from "../lib/validation"
+import { pageBaseName, validatePageName } from "../lib/validation"
 
 const THUMBS_PER_PAGE = 48
 
@@ -101,13 +96,6 @@ export default function BookDetail() {
     mutationFn: (index: number) => deletePage(bookId, index),
     onSuccess: applyPagesResult,
   })
-  const bookRenameMutation = useMutation({
-    mutationFn: (filename: string) => renameBook(bookId, filename),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["book", bookId], updated)
-      invalidateBookLists()
-    },
-  })
   const trashMutation = useMutation({
     mutationFn: () => trashBook(bookId),
   })
@@ -121,9 +109,6 @@ export default function BookDetail() {
   const [pageRenameError, setPageRenameError] = useState<string | null>(null)
   const [pageDeleteTarget, setPageDeleteTarget] = useState<Page | null>(null)
   const [pageDeleteError, setPageDeleteError] = useState<string | null>(null)
-  const [bookRenameOpen, setBookRenameOpen] = useState(false)
-  const [filenameInput, setFilenameInput] = useState("")
-  const [bookRenameError, setBookRenameError] = useState<string | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
   const [trashError, setTrashError] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
@@ -183,34 +168,6 @@ export default function BookDetail() {
     }
   }
 
-  const openBookRename = () => {
-    if (!book) return
-    setFilenameInput(book.filename)
-    setBookRenameError(null)
-    setBookRenameOpen(true)
-  }
-
-  const submitBookRename = async () => {
-    if (!book) return
-    const filename = filenameInput.trim()
-    if (filename === book.filename) {
-      setBookRenameOpen(false)
-      return
-    }
-    const invalid = validateBookFilename(filename)
-    if (invalid) {
-      setBookRenameError(invalid)
-      return
-    }
-    setBookRenameError(null)
-    try {
-      await bookRenameMutation.mutateAsync(filename)
-      setBookRenameOpen(false)
-    } catch (error) {
-      setBookRenameError(messageOf(error))
-    }
-  }
-
   const confirmTrash = async () => {
     setTrashError(null)
     try {
@@ -227,7 +184,6 @@ export default function BookDetail() {
   const writePending =
     pageRenameMutation.isPending ||
     pageDeleteMutation.isPending ||
-    bookRenameMutation.isPending ||
     trashMutation.isPending
 
   if (!validId) return <DetailError message="漫画编号无效" />
@@ -270,14 +226,6 @@ export default function BookDetail() {
               className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
             >
               编辑信息
-            </button>
-            <button
-              type="button"
-              onClick={openBookRename}
-              disabled={writePending}
-              className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink-soft transition hover:border-ink/30 hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-            >
-              重命名漫画
             </button>
             <button
               type="button"
@@ -500,21 +448,6 @@ export default function BookDetail() {
           error={pageDeleteError}
           onConfirm={() => void confirmPageDelete()}
           onClose={() => setPageDeleteTarget(null)}
-        />
-      )}
-
-      {bookRenameOpen && (
-        <TextFieldDialog
-          title="重命名漫画"
-          label="文件名"
-          value={filenameInput}
-          placeholder="新文件名.zip"
-          hint="只支持 .zip 或 .cbz；阅读进度会保留。"
-          pending={bookRenameMutation.isPending}
-          error={bookRenameError}
-          onChange={setFilenameInput}
-          onSubmit={() => void submitBookRename()}
-          onClose={() => setBookRenameOpen(false)}
         />
       )}
 
