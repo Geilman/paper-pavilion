@@ -679,3 +679,21 @@ books:
 		t.Fatalf("english name = %q", got)
 	}
 }
+
+func TestUpdateAuthorCapitalizesEnglishName(t *testing.T) {
+	d := newTestDeps(t, `
+version: 2
+books:
+  "A.zip": {author: "rocket monkey"}
+`)
+	insertBook(t, d.Store, "A.zip", "Alpha", "解析", 1)
+	h := New(d)
+
+	rec := doJSON(t, h, http.MethodPut, "/api/authors/rocket%20monkey", `{"englishName":"rocket monkey"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	if got := d.Library.Snapshot().Authors["rocket monkey"].EnglishName; got != "Rocket Monkey" {
+		t.Fatalf("english name = %q, want Rocket Monkey", got)
+	}
+}

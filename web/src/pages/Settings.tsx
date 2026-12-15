@@ -13,6 +13,7 @@ import {
 import { ConfirmDialog } from "../components/Dialog"
 import SettingsAccount from "../components/SettingsAccount"
 import SettingsTags from "../components/SettingsTags"
+import { formatAuthorName } from "../lib/authors"
 import { formatBytes, formatDateTime, gradientFor, initialOf } from "../lib/utils"
 import { readLibraryPaging, saveLibraryPaging, type LibraryPaging } from "../lib/prefs"
 
@@ -403,7 +404,7 @@ function TrashRow({
           <h3 className="truncate text-sm font-medium" title={label}>
             {label}
           </h3>
-          <p className="mt-0.5 truncate text-xs text-ink-soft">{book.author || "未知作者"}</p>
+          <p className="mt-0.5 truncate text-xs text-ink-soft">{formatAuthorName(book.author || "未知作者")}</p>
           <p className="mt-1 break-all font-mono text-[16.5px] text-ink-soft/80">{book.filename}</p>
           <p className="mt-1 text-[16.5px] tabular-nums text-ink-soft/70 sm:hidden">
             {formatBytes(book.size)} · {formatDateTime(item.deletedAt)} 删除

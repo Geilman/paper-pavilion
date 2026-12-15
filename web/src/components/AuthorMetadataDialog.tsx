@@ -6,6 +6,7 @@ import {
   type AuthorProfile,
   type AuthorProfilePatch,
 } from "../api/client"
+import { formatAuthorName } from "../lib/authors"
 import { Dialog } from "./Dialog"
 
 type AuthorMetadataDialogProps = {
@@ -16,7 +17,7 @@ type AuthorMetadataDialogProps = {
 export default function AuthorMetadataDialog({ author, onClose }: AuthorMetadataDialogProps) {
   const queryClient = useQueryClient()
   const formId = useId()
-  const [englishName, setEnglishName] = useState(author.englishName)
+  const [englishName, setEnglishName] = useState(() => formatAuthorName(author.englishName))
   const [japaneseName, setJapaneseName] = useState(author.japaneseName)
   const [aliases, setAliases] = useState(author.aliases.join(", "))
   const [formError, setFormError] = useState<string | null>(null)
@@ -32,7 +33,7 @@ export default function AuthorMetadataDialog({ author, onClose }: AuthorMetadata
 
   const save = async () => {
     const patch: AuthorProfilePatch = {
-      englishName: englishName.trim(),
+      englishName: formatAuthorName(englishName.trim()),
       japaneseName: japaneseName.trim(),
       aliases: aliases
         .split(/[,，\n]/)
@@ -85,7 +86,7 @@ export default function AuthorMetadataDialog({ author, onClose }: AuthorMetadata
         <label className="block text-sm">
           <span className="text-ink-soft">作者名</span>
           <input
-            value={author.name}
+            value={formatAuthorName(author.name)}
             readOnly
             aria-readonly="true"
             className="mt-1 w-full cursor-default rounded-lg border border-ink/15 bg-paper-deep/40 px-3 py-2 text-ink-soft outline-none"

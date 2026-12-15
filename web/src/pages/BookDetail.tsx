@@ -25,7 +25,7 @@ import {
   saveThumbCols,
   type ThumbCols,
 } from "../lib/prefs"
-import { authorPath } from "../lib/authors"
+import { authorPath, formatAuthorName } from "../lib/authors"
 import { languageLabel } from "../lib/languages"
 import { formatBytes, formatDate } from "../lib/utils"
 import { pageBaseName, validatePageName } from "../lib/validation"
@@ -287,7 +287,7 @@ export default function BookDetail() {
                 to={authorPath(book.author)}
                 className="transition hover:text-seal hover:underline"
               >
-                {book.author || "未知作者"}
+                {formatAuthorName(book.author || "未知作者")}
               </Link>
             }
           />

@@ -1,7 +1,7 @@
 import { Fragment } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { coverUrl, type Book } from "../api/client"
-import { authorPath } from "../lib/authors"
+import { authorPath, formatAuthorName } from "../lib/authors"
 import type { AuthorGroup } from "../lib/bookGroups"
 import { groupGridClass } from "../lib/libraryGrid"
 import type { GroupCardCols } from "../lib/prefs"
@@ -71,9 +71,9 @@ function AuthorGroupCard({
           state={{ from }}
           onClick={(event) => event.stopPropagation()}
           className="min-w-0 flex-1 truncate font-display text-[22.5px] text-ink transition hover:text-seal hover:underline"
-          title={`查看 ${group.name} 的作者页`}
+          title={`查看 ${formatAuthorName(group.name)} 的作者页`}
         >
-          {group.name}
+          {formatAuthorName(group.name)}
         </Link>
 
         <div className="flex shrink-0 items-center gap-2.5 text-[17.25px] text-ink-soft tabular-nums">

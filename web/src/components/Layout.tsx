@@ -9,7 +9,7 @@ import {
   type AllBooksView,
 } from "../lib/prefs"
 import type { BooksOutletContext } from "../lib/layout"
-import { authorPath } from "../lib/authors"
+import { authorPath, formatAuthorName } from "../lib/authors"
 
 const VIEW_BUTTON =
   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[18.75px] transition"
@@ -106,7 +106,7 @@ export default function Layout() {
                       to={authorPath(detailBook.author)}
                       className="max-w-[32vw] truncate transition hover:text-ink hover:underline sm:max-w-[220px]"
                     >
-                      {detailBook.author || "未知作者"}
+                      {formatAuthorName(detailBook.author || "未知作者")}
                     </Link>
                   ) : (
                     <span className="shrink-0 text-ink/40">…</span>
@@ -126,7 +126,7 @@ export default function Layout() {
                   className="min-w-0 truncate font-semibold text-ink"
                   aria-current="page"
                 >
-                  {authorDisplayName || "…"}
+                  {authorDisplayName ? formatAuthorName(authorDisplayName) : "…"}
                 </span>
               )}
             </nav>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ApiError, fetchAuthor, trashBook, type Book } from "../api/client"
+import { formatAuthorName } from "../lib/authors"
 import BookCard from "../components/BookCard"
 import ListPagingFooter, { useListPaging } from "../components/ListPagingFooter"
 import BookContextMenu from "../components/BookContextMenu"
@@ -91,7 +92,7 @@ export default function AuthorDetail() {
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.24em] text-ink-soft/70">作者</p>
             <h1 className="mt-2 break-words font-display text-3xl leading-tight sm:text-4xl">
-              {author.name}
+              {formatAuthorName(author.name)}
             </h1>
           </div>
           <button
@@ -106,7 +107,7 @@ export default function AuthorDetail() {
           <div className="flex min-w-0 items-baseline gap-3">
             <dt className="shrink-0 text-ink-soft">英文名</dt>
             <dd className={author.englishName ? "break-words" : "text-ink-soft/55"}>
-              {author.englishName || "未填写"}
+              {author.englishName ? formatAuthorName(author.englishName) : "未填写"}
             </dd>
           </div>
           <div className="flex min-w-0 items-baseline gap-3">

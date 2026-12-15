@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 
@@ -232,6 +233,24 @@ func (l *Library) SetBook(filename string, meta BookMeta) error {
 // UpdateAuthor replaces one author's metadata and atomically writes the file.
 // Aliases are trimmed, de-duplicated and never contain the canonical name.
 // Removing every field deletes the author entry so default resolution applies.
+// capitalizeEnglishName uppercases the first letter of each word in a Latin
+// name, e.g. "rocket monkey" -> "Rocket Monkey", preserving existing capitals.
+func capitalizeEnglishName(name string) string {
+	runes := []rune(name)
+	capNext := true
+	for i, r := range runes {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			capNext = true
+			continue
+		}
+		if capNext && r >= 'a' && r <= 'z' {
+			runes[i] = r - ('a' - 'A')
+		}
+		capNext = false
+	}
+	return string(runes)
+}
+
 func (l *Library) UpdateAuthor(name string, info AuthorInfo) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -247,7 +266,7 @@ func (l *Library) UpdateAuthor(name string, info AuthorInfo) error {
 		l.data.Authors = make(map[string]AuthorInfo)
 	}
 	previous := l.data.Authors[canonical]
-	info.EnglishName = strings.TrimSpace(info.EnglishName)
+	info.EnglishName = capitalizeEnglishName(strings.TrimSpace(info.EnglishName))
 	info.JapaneseName = strings.TrimSpace(info.JapaneseName)
 	seen := make(map[string]bool, len(info.Aliases))
 	aliases := make([]string, 0, len(info.Aliases))

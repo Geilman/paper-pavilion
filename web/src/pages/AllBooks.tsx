@@ -8,7 +8,7 @@ import BookCard, { RatingStars } from "../components/BookCard"
 import BookContextMenu from "../components/BookContextMenu"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { Dialog } from "../components/Dialog"
-import { authorPath } from "../lib/authors"
+import { authorPath, formatAuthorName } from "../lib/authors"
 import {
   DEFAULT_GROUP_SORT,
   buildAuthorGroups,
@@ -349,7 +349,7 @@ export default function AllBooks() {
     () =>
       (facetsData?.authors ?? []).map((author) => ({
         value: author.name,
-        label: author.name || "未知作者",
+        label: formatAuthorName(author.name || "未知作者"),
         count: author.count,
       })),
     [facetsData?.authors],
@@ -1568,7 +1568,7 @@ function BookRow({
         </Link>
         <div className="mt-1 flex min-w-0 items-center gap-2 sm:hidden">
           <span className="max-w-[7rem] truncate text-[16.5px] text-ink-soft">
-            {book.author || "未知作者"}
+            {formatAuthorName(book.author || "未知作者")}
           </span>
           <RatingStars rating={book.rating} />
           <span className="text-[15px] tabular-nums text-ink-soft/80">
@@ -1586,7 +1586,7 @@ function BookRow({
           to={authorPath(book.author)}
           className="block max-w-[10rem] truncate transition hover:text-seal hover:underline"
         >
-          {book.author || "未知作者"}
+          {formatAuthorName(book.author || "未知作者")}
         </Link>
       </td>
       <td className="hidden whitespace-nowrap px-3 py-2.5 sm:table-cell">

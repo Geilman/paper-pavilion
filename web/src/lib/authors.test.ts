@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest"
-import { authorPath, encodeAuthorName } from "./authors"
+import { authorPath, encodeAuthorName, formatAuthorName } from "./authors"
+
+describe("formatAuthorName", () => {
+  it("capitalizes the first letter of each English word", () => {
+    expect(formatAuthorName("rocket monkey")).toBe("Rocket Monkey")
+    expect(formatAuthorName("o'neill-smith")).toBe("O'Neill-Smith")
+  })
+
+  it("leaves non-Latin and existing capitals alone", () => {
+    expect(formatAuthorName("真珠貝 (Takeda Hiromitsu)")).toBe("真珠貝 (Takeda Hiromitsu)")
+    expect(formatAuthorName("ROCKET monkey")).toBe("ROCKET Monkey")
+  })
+})
 
 describe("authorPath", () => {
   it("encodes Chinese and spaces", () => {
