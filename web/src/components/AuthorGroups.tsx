@@ -277,7 +277,7 @@ function PreviewCover({
           event.currentTarget.style.display = "none"
         }}
       />
-      <span className="pointer-events-none absolute right-1.5 top-1.5 rounded bg-black/60 px-1 py-0.5 text-[12px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition group-hover/thumb:opacity-100">
+      <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/60 px-1 py-0.5 text-[12px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition group-hover/thumb:opacity-100">
         {formatSizeMB(book.size)}
       </span>
       <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded bg-black/60 px-1 py-0.5 text-[12px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition group-hover/thumb:opacity-100">

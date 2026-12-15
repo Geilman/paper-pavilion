@@ -59,16 +59,14 @@ export default function BookCard({
         <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[15px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
           {formatCompactDate(book.addedAt)}
         </span>
-        <div className="pointer-events-none absolute right-2 top-2 flex flex-col items-end gap-1">
-          {book.uncensored && (
-            <span className="rounded-md bg-seal px-1.5 py-0.5 text-[15px] font-medium text-[#0e0e10] shadow-sm">
-              无修正
-            </span>
-          )}
-          <span className="rounded-md bg-black/60 px-1.5 py-0.5 text-[15px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
-            {formatSizeMB(book.size)}
+        {book.uncensored && (
+          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-seal px-1.5 py-0.5 text-[15px] font-medium text-[#0e0e10] shadow-sm">
+            无修正
           </span>
-        </div>
+        )}
+        <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[15px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
+          {formatSizeMB(book.size)}
+        </span>
         <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[15px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
           {book.pageCount}P
         </span>
