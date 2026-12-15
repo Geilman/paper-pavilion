@@ -1,16 +1,54 @@
-import { useQuery } from "@tanstack/react-query"
-import { Link, useParams } from "react-router-dom"
-import { ApiError, fetchAuthor } from "../api/client"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
+import { Link, useNavigate, useParams } from "react-router-dom"
+import { ApiError, fetchAuthor, trashBook, type Book } from "../api/client"
 import BookCard from "../components/BookCard"
+import BookContextMenu from "../components/BookContextMenu"
+import BookMetadataDialog from "../components/BookMetadataDialog"
+import { Dialog } from "../components/Dialog"
 
 export default function AuthorDetail() {
   const { name = "" } = useParams()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [menu, setMenu] = useState<{ book: Book; x: number; y: number } | null>(null)
+  const [editingBook, setEditingBook] = useState<Book | null>(null)
+  const [deletingBook, setDeletingBook] = useState<Book | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const authorQuery = useQuery({
     queryKey: ["author", name],
     queryFn: () => fetchAuthor(name),
     enabled: Boolean(name),
     retry: false,
   })
+
+  const trashMutation = useMutation({
+    mutationFn: (book: Book) => trashBook(book.id),
+    onSuccess: (_, book) => {
+      queryClient.removeQueries({ queryKey: ["book", book.id] })
+      void queryClient.invalidateQueries({ queryKey: ["books"] })
+      void queryClient.invalidateQueries({ queryKey: ["authors"] })
+      void queryClient.invalidateQueries({ queryKey: ["tags"] })
+      void queryClient.invalidateQueries({ queryKey: ["continue"] })
+      setDeletingBook(null)
+      setDeleteError(null)
+      if (authorQuery.data && authorQuery.data.books.length <= 1) {
+        navigate("/")
+        return
+      }
+      void queryClient.invalidateQueries({ queryKey: ["author", name] })
+      setNotice(`已移入回收站：${book.title || book.filename}`)
+      window.setTimeout(() => setNotice(null), 4000)
+    },
+    onError: (error) => {
+      setDeleteError(error instanceof ApiError ? error.message : "删除失败，请稍后重试")
+    },
+  })
+
+  const openBookMenu = (book: Book, x: number, y: number) => {
+    setMenu({ book, x, y })
+  }
 
   if (authorQuery.isPending) return <AuthorLoading />
 
@@ -78,7 +116,7 @@ export default function AuthorDetail() {
         {author.books.length > 0 ? (
           <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {author.books.map((book) => (
-              <BookCard key={book.id} book={book} />
+              <BookCard key={book.id} book={book} onMenu={openBookMenu} />
             ))}
           </div>
         ) : (
@@ -87,6 +125,94 @@ export default function AuthorDetail() {
           </p>
         )}
       </section>
+
+      {notice && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full border border-ink/15 bg-paper-deep px-4 py-2 text-sm text-ink shadow-xl"
+        >
+          {notice}
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="关闭提示"
+            className="ml-3 text-ink-soft hover:text-ink"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {menu && (
+        <BookContextMenu
+          book={menu.book}
+          x={menu.x}
+          y={menu.y}
+          onEdit={() => {
+            setEditingBook(menu.book)
+            setMenu(null)
+          }}
+          onDelete={() => {
+            setDeleteError(null)
+            setDeletingBook(menu.book)
+            setMenu(null)
+          }}
+          onClose={() => setMenu(null)}
+        />
+      )}
+
+      {deletingBook && (
+        <Dialog
+          title="移入回收站"
+          onClose={() => {
+            if (!trashMutation.isPending) setDeletingBook(null)
+          }}
+          dismissable={!trashMutation.isPending}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDeletingBook(null)}
+                disabled={trashMutation.isPending}
+                className="rounded-full px-4 py-2 text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => trashMutation.mutate(deletingBook)}
+                disabled={trashMutation.isPending}
+                className="rounded-full bg-seal px-4 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
+              >
+                {trashMutation.isPending ? "正在移动…" : "移入回收站"}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm leading-relaxed text-ink">
+            确定删除《{deletingBook.title || deletingBook.filename}》？
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+            文件会移到书库回收站，可稍后在设置页恢复。
+          </p>
+          {deleteError && (
+            <p role="alert" className="mt-3 rounded-lg bg-seal/10 px-3 py-2 text-xs text-seal">
+              {deleteError}
+            </p>
+          )}
+        </Dialog>
+      )}
+
+      {editingBook && (
+        <BookMetadataDialog
+          key={editingBook.id}
+          book={editingBook}
+          onClose={() => setEditingBook(null)}
+          onSaved={() => {
+            void queryClient.invalidateQueries({ queryKey: ["author", name] })
+          }}
+        />
+      )}
     </div>
   )
 }
