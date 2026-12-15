@@ -573,7 +573,7 @@ export default function AllBooks() {
             </svg>
             筛选
             {activeFilterCount > 0 && (
-              <span className="rounded-full bg-seal px-1.5 text-[10px] font-medium tabular-nums text-[#12110f]">
+              <span className="rounded-full bg-seal px-1.5 text-[10px] font-medium tabular-nums text-[#0e0e10]">
                 {activeFilterCount}
               </span>
             )}
@@ -618,7 +618,7 @@ export default function AllBooks() {
             onChange={(event) => setQuery(event.target.value)}
             aria-label="搜索书名、作者或标签"
             placeholder="搜索书名或作者…"
-            className="h-9 w-full rounded-full border border-ink/15 bg-paper pl-8 pr-9 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(165,100,26,0.14)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(217,155,82,0.14)]"
+            className="h-9 w-full rounded-full border border-ink/15 bg-paper pl-8 pr-9 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)]"
           />
           {query ? (
             <button
@@ -739,7 +739,7 @@ export default function AllBooks() {
             <button
               type="button"
               onClick={() => setBatchOpen(true)}
-              className="rounded-full bg-seal px-3.5 py-1.5 text-sm font-medium text-[#12110f] transition hover:opacity-90"
+              className="rounded-full bg-seal px-3.5 py-1.5 text-sm font-medium text-[#0e0e10] transition hover:opacity-90"
             >
               批量编辑
             </button>
@@ -821,7 +821,7 @@ export default function AllBooks() {
                 type="button"
                 onClick={() => trashMutation.mutate(deletingBook)}
                 disabled={trashMutation.isPending}
-                className="rounded-full bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
+                className="rounded-full bg-seal px-4 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
               >
                 {trashMutation.isPending ? "正在移动…" : "移入回收站"}
               </button>

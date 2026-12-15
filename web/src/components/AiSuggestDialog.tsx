@@ -128,7 +128,7 @@ export default function AiSuggestDialog({ book, onClose, onApplied }: AiSuggestD
             type="button"
             onClick={() => void apply()}
             disabled={pending || selected.size === 0}
-            className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
+            className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
           >
             {applyMutation.isPending ? "写入中…" : `写入所选 ${selected.size} 项`}
           </button>

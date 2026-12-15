@@ -60,7 +60,7 @@ export default function BookCard({
           {formatCompactDate(book.addedAt)}
         </span>
         {book.uncensored && (
-          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-seal px-1.5 py-0.5 text-[10px] font-medium text-[#12110f] shadow-sm">
+          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-seal px-1.5 py-0.5 text-[10px] font-medium text-[#0e0e10] shadow-sm">
             无修正
           </span>
         )}

@@ -11,26 +11,18 @@
 }
 
 @theme {
-  --color-paper: #f0ece3;
-  --color-paper-deep: #e5dfd3;
-  --color-ink: #1b1814;
-  --color-ink-soft: #585248;
-  --color-seal: #a5641a;
+  --color-paper: #121213;
+  --color-paper-deep: #1f1f20;
+  --color-ink: #f1f1f4;
+  --color-ink-soft: #a7a7aa;
+  --color-seal: #7193ed;
+  --color-grid: #2b2b2c;
   --font-serif: "LXGW WenKai", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --font-sans: "LXGW WenKai", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 :root {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #12110f;
-  --color-paper-deep: #1a1815;
-  --color-ink: #f0ede6;
-  --color-ink-soft: #9c968c;
-  --color-seal: #d99b52;
 }
 
 @layer base {
@@ -41,14 +33,28 @@
   }
 
   body {
+    background-color: transparent;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
+  body::before {
+    --grid-line: color-mix(in srgb, var(--color-grid) 55%, transparent);
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
   ::selection {
     background-color: var(--color-seal);
-    color: #12110f;
+    color: #0e0e10;
   }
 
   input[type="search"]::-webkit-search-cancel-button,

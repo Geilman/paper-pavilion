@@ -90,7 +90,7 @@ export default function BatchEditDialog({ ids, onClose, onSaved }: BatchEditDial
             type="submit"
             form={formId}
             disabled={mutation.isPending}
-            className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
+            className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
           >
             {mutation.isPending ? "保存中…" : "应用到所选"}
           </button>

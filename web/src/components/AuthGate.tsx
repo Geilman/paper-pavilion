@@ -11,7 +11,7 @@ import {
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-9 place-items-center rounded-lg bg-seal font-serif text-xl text-[#12110f] shadow-sm">
+      <span className="grid size-9 place-items-center rounded-lg bg-seal font-serif text-xl text-[#0e0e10] shadow-sm">
         纸
       </span>
       <div>
@@ -24,10 +24,10 @@ function Brand() {
 
 function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-paper px-4 py-10 text-ink">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10 text-ink">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-70 [background:radial-gradient(circle_at_18%_12%,rgba(165,100,26,0.14),transparent_42%),radial-gradient(circle_at_86%_82%,rgba(27,24,20,0.08),transparent_46%)]"
+        className="pointer-events-none absolute inset-0 opacity-70 [background:radial-gradient(circle_at_18%_12%,rgba(113,147,237,0.14),transparent_42%),radial-gradient(circle_at_86%_82%,rgba(191,159,241,0.08),transparent_46%)]"
       />
       <div className="relative w-full max-w-[380px]">
         <Brand />
@@ -44,7 +44,7 @@ function AuthShell({ children }: { children: ReactNode }) {
 
 function LoadingScreen() {
   return (
-    <main className="grid min-h-screen place-items-center bg-paper text-ink">
+    <main className="grid min-h-screen place-items-center text-ink">
       <div className="flex items-center gap-3 text-sm text-ink-soft">
         <span className="size-2 animate-pulse rounded-full bg-seal" />
         正在打开书库…
@@ -131,7 +131,7 @@ function LoginScreen({ status, onAuthed }: { status: AuthStatus; onAuthed: (next
           </p>
         )}
         <button
-          className="w-full rounded-lg bg-seal px-4 py-2.5 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full rounded-lg bg-seal px-4 py-2.5 text-sm font-medium text-[#0e0e10] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={pending}
           type="submit"
         >
@@ -148,7 +148,7 @@ function ErrorScreen({ retry }: { retry: () => void }) {
       <h1 className="font-serif text-xl text-ink">无法连接书库</h1>
       <p className="mt-2 text-sm text-ink-soft">服务可能正在启动，请稍后重试。</p>
       <button
-        className="mt-5 rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#12110f]"
+        className="mt-5 rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#0e0e10]"
         onClick={retry}
         type="button"
       >

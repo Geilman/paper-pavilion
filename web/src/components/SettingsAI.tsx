@@ -230,7 +230,7 @@ export default function SettingsAI() {
               type="button"
               onClick={() => void saveMutation.mutateAsync().catch(() => undefined)}
               disabled={pending}
-              className="rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
+              className="rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
             >
               {saveMutation.isPending ? "保存中…" : "保存设置"}
             </button>

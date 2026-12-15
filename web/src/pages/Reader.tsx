@@ -628,7 +628,7 @@ export default function Reader() {
   const lastVisible = scrollMode ? page : (spread[spread.length - 1] ?? page)
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[#121110] text-white">
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[#121213] text-white">
       <header
         className={`absolute inset-x-0 top-0 z-30 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent px-4 pb-8 pt-3 transition-opacity duration-200 ${
           chrome ? "opacity-100" : "pointer-events-none opacity-0"
@@ -665,7 +665,7 @@ export default function Reader() {
         ref={stageRef}
         className={
           scrollMode
-            ? "relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#121110]"
+            ? "relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#121213]"
             : "relative flex min-h-0 flex-1 items-center justify-center overflow-auto"
         }
         style={{ touchAction: scrollMode ? "auto" : zoom > 1 ? "none" : "pan-y" }}
@@ -781,7 +781,7 @@ export default function Reader() {
               }}
             />
             {displayOpen && (
-              <div className="absolute bottom-full right-0 z-40 mb-2 w-64 rounded-2xl border border-white/15 bg-[#171512]/95 p-3 text-white shadow-2xl backdrop-blur-xl">
+              <div className="absolute bottom-full right-0 z-40 mb-2 w-64 rounded-2xl border border-white/15 bg-[#1f1f20]/95 p-3 text-white shadow-2xl backdrop-blur-xl">
                 <p className="px-1 text-[10px] uppercase tracking-[0.16em] text-white/45">
                   阅读方向
                 </p>
@@ -926,7 +926,7 @@ function ToolButton({
 
 function ReaderLoading() {
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-[#121110] text-white/60">
+    <div className="fixed inset-0 flex items-center justify-center bg-[#121213] text-white/60">
       <div className="text-center">
         <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
         <p className="mt-4 text-sm">正在翻开漫画…</p>
@@ -937,7 +937,7 @@ function ReaderLoading() {
 
 function ReaderError({ message }: { message: string }) {
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-[#121110] px-6 text-white">
+    <div className="fixed inset-0 flex items-center justify-center bg-[#121213] px-6 text-white">
       <div className="text-center">
         <p className="font-serif text-xl">{message}</p>
         <Link

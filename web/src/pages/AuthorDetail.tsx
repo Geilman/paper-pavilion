@@ -24,7 +24,7 @@ export default function AuthorDetail() {
         <p className="font-serif text-xl">{message}</p>
         <Link
           to="/"
-          className="mt-6 inline-block rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90"
+          className="mt-6 inline-block rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90"
         >
           回到书库
         </Link>

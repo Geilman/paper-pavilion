@@ -10,7 +10,6 @@ import {
 } from "../lib/prefs"
 import type { BooksOutletContext } from "../lib/layout"
 import { authorPath } from "../lib/authors"
-import ThemeToggle from "./ThemeToggle"
 
 const VIEW_BUTTON =
   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition"
@@ -68,7 +67,7 @@ export default function Layout() {
   const outletContext: BooksOutletContext = { view }
 
   return (
-    <div className="min-h-dvh overflow-x-clip bg-paper text-ink">
+    <div className="min-h-dvh overflow-x-clip text-ink">
       <div className="mx-auto w-full max-w-[1380px] px-4 pb-16 pt-6 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           {isBookDetail || isAuthorPage ? (
@@ -179,7 +178,6 @@ export default function Layout() {
               </div>
             )}
 
-            <ThemeToggle />
             <Link to="/settings" className={ICON_BUTTON} aria-label="设置" title="设置">
               <svg
                 viewBox="0 0 24 24"

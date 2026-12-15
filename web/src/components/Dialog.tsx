@@ -116,7 +116,7 @@ export function ConfirmDialog({
             className={`rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-wait disabled:opacity-50 ${
               destructive
                 ? "bg-red-700 text-white hover:bg-red-800"
-                : "bg-seal text-[#12110f] hover:opacity-90"
+                : "bg-seal text-[#0e0e10] hover:opacity-90"
             }`}
           >
             {pending ? pendingLabel : confirmLabel}
@@ -184,7 +184,7 @@ export function TextFieldDialog({
             type="submit"
             form={formId}
             disabled={pending}
-            className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
+            className="rounded-lg bg-seal px-4 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
           >
             {pending ? pendingLabel : confirmLabel}
           </button>

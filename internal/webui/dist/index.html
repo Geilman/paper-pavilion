@@ -1,30 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
     <base href="/" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <script>
-      ;(() => {
-        const key = "paper-pavilion:theme"
-        let theme = null
-        try {
-          theme = window.localStorage.getItem(key)
-        } catch {
-          // Storage can be unavailable in private mode.
-        }
-        if (theme !== "light" && theme !== "dark") {
-          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-        }
-        document.documentElement.dataset.theme = theme
-        document.documentElement.style.colorScheme = theme
-      })()
-    </script>
     <title>纸间阁</title>
-    <script type="module" crossorigin src="./assets/index-BMq0dHNF.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-rT9t0mXN.css">
+    <script type="module" crossorigin src="./assets/index-DARQNnyL.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-vOc85wRS.css">
   </head>
   <body>
     <div id="root"></div>

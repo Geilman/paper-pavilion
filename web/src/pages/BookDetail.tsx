@@ -277,7 +277,7 @@ export default function BookDetail() {
               type="button"
               onClick={() => setEditing(true)}
               disabled={writePending}
-              className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-[#12110f] transition hover:opacity-90 disabled:opacity-50"
+              className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
             >
               编辑信息
             </button>
@@ -636,7 +636,7 @@ function PageThumb({
       }}
       className={`group relative rounded-lg bg-transparent ring-1 transition ${
         active
-          ? "ring-2 ring-amber-500"
+          ? "ring-2 ring-seal"
           : "ring-ink/15 hover:-translate-y-0.5 hover:ring-ink/30"
       }`}
     >
@@ -735,7 +735,7 @@ function DetailError({ message }: { message: string }) {
       <p className="font-serif text-xl">{message}</p>
       <Link
         to="/"
-        className="mt-6 inline-block rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#12110f] transition hover:opacity-90"
+        className="mt-6 inline-block rounded-full bg-seal px-5 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90"
       >
         回到全部漫画
       </Link>
