@@ -242,7 +242,7 @@ export default function BookDetail() {
         </div>
         {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
 
-        <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+        <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-2 rounded-2xl border border-ink/15 bg-paper-deep/55 p-4 text-sm shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:grid-cols-2 sm:p-5">
           <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
           <InfoRow
             label="评分"
