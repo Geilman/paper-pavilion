@@ -2,13 +2,14 @@ import { useState } from "react"
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
-import { fetchLibraryStats } from "../api/client"
+import { fetchBook, fetchLibraryStats } from "../api/client"
 import {
   readAllBooksView,
   saveAllBooksView,
   type AllBooksView,
 } from "../lib/prefs"
 import type { BooksOutletContext } from "../lib/layout"
+import { authorPath } from "../lib/authors"
 import ThemeToggle from "./ThemeToggle"
 
 const VIEW_BUTTON =
@@ -30,6 +31,13 @@ export default function Layout() {
   const isHome = location.pathname === "/"
   const detailMatch = location.pathname.match(/^\/books\/(\d+)\/?$/)
   const isBookDetail = detailMatch !== null
+  const detailBookId = detailMatch ? Number(detailMatch[1]) : 0
+  const detailBookQuery = useQuery({
+    queryKey: ["book", detailBookId],
+    queryFn: () => fetchBook(detailBookId),
+    enabled: detailBookId > 0,
+  })
+  const detailBook = detailBookQuery.data
 
   const goBack = () => {
     const from = (location.state as { from?: unknown } | null)?.from
@@ -54,23 +62,40 @@ export default function Layout() {
       <div className="mx-auto w-full max-w-[1380px] px-4 pb-16 pt-6 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           {isBookDetail ? (
-            <button
-              type="button"
-              onClick={goBack}
-              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-ink/15 bg-paper-deep px-4 text-[13px] text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10"
+            <nav
+              aria-label="面包屑"
+              className="flex min-w-0 items-center gap-2 text-[13.5px] text-ink-soft"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
+              <button
+                type="button"
+                onClick={goBack}
+                className="shrink-0 transition hover:text-ink hover:underline"
               >
-                <path d="M19 12H5M11 18l-6-6 6-6" />
-              </svg>
-              返回
-            </button>
+                漫画库
+              </button>
+              <span className="shrink-0 text-ink/30" aria-hidden="true">
+                /
+              </span>
+              {detailBook ? (
+                <Link
+                  to={authorPath(detailBook.author)}
+                  className="max-w-[32vw] truncate transition hover:text-ink hover:underline sm:max-w-[220px]"
+                >
+                  {detailBook.author || "未知作者"}
+                </Link>
+              ) : (
+                <span className="shrink-0 text-ink/40">…</span>
+              )}
+              <span className="shrink-0 text-ink/30" aria-hidden="true">
+                /
+              </span>
+              <span
+                className="min-w-0 truncate font-semibold text-ink"
+                aria-current="page"
+              >
+                {detailBook ? detailBook.title : "…"}
+              </span>
+            </nav>
           ) : (
             <div className="flex min-w-0 items-baseline gap-3">
               <Link
