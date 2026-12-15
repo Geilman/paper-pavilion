@@ -46,7 +46,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-ink/15 bg-paper shadow-2xl sm:rounded-2xl ${
-          wide ? "sm:max-w-xl" : "sm:max-w-md"
+          wide ? "sm:max-w-2xl" : "sm:max-w-lg"
         }`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-ink/15 px-5 py-4">

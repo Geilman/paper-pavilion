@@ -123,7 +123,7 @@ export default function SettingsTags() {
           {tags.map((tag) => (
             <li key={tag.name} className="flex items-center gap-3 px-3 py-2.5">
               <span className="min-w-0 flex-1 truncate text-sm text-ink">{tag.name}</span>
-              <span className="rounded-full border border-ink/15 px-2 py-0.5 text-[11px] tabular-nums text-ink-soft">
+              <span className="rounded-full border border-ink/15 px-2 py-0.5 text-[16.5px] tabular-nums text-ink-soft">
                 {tag.count} 部
               </span>
               <button

@@ -142,7 +142,7 @@ export default function Settings() {
             <a
               key={section.id}
               href={`#${section.id}`}
-              className="rounded-full px-3 py-1.5 text-[12px] text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+              className="rounded-full px-3 py-1.5 text-[18px] text-ink-soft transition hover:bg-ink/5 hover:text-ink"
             >
               {section.label}
             </a>
@@ -368,8 +368,8 @@ function TrashRow({
             {label}
           </h3>
           <p className="mt-0.5 truncate text-xs text-ink-soft">{book.author || "未知作者"}</p>
-          <p className="mt-1 break-all font-mono text-[11px] text-ink-soft/80">{book.filename}</p>
-          <p className="mt-1 text-[11px] tabular-nums text-ink-soft/70 sm:hidden">
+          <p className="mt-1 break-all font-mono text-[16.5px] text-ink-soft/80">{book.filename}</p>
+          <p className="mt-1 text-[16.5px] tabular-nums text-ink-soft/70 sm:hidden">
             {formatBytes(book.size)} · {formatDateTime(item.deletedAt)} 删除
           </p>
         </div>

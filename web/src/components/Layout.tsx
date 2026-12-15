@@ -12,7 +12,7 @@ import type { BooksOutletContext } from "../lib/layout"
 import { authorPath } from "../lib/authors"
 
 const VIEW_BUTTON =
-  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition"
+  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[18.75px] transition"
 const VIEW_BUTTON_ACTIVE = "bg-white text-ink shadow-sm dark:bg-white/10"
 const VIEW_BUTTON_IDLE = "text-ink-soft hover:text-ink"
 
@@ -73,7 +73,7 @@ export default function Layout() {
           {isBookDetail || isAuthorPage ? (
             <nav
               aria-label="面包屑"
-              className="flex min-w-0 items-center gap-2 text-[13.5px] text-ink-soft"
+              className="flex min-w-0 items-center gap-2 text-[20.25px] text-ink-soft"
             >
               <button
                 type="button"
@@ -125,7 +125,7 @@ export default function Layout() {
                 纸间阁
               </Link>
               <span className="h-3.5 w-px shrink-0 bg-ink/15" aria-hidden="true" />
-              <span className="truncate text-[13px] tabular-nums text-ink-soft">
+              <span className="truncate text-[19.5px] tabular-nums text-ink-soft">
                 {statsQuery.isPending
                   ? "正在读取书库…"
                   : statsQuery.isError

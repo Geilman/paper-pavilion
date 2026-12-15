@@ -56,14 +56,14 @@ export default function AuthorGroups({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 px-1.5 pb-2 text-[12px] text-ink-soft">
+      <div className="flex items-center justify-between gap-3 px-1.5 pb-2 text-[18px] text-ink-soft">
         <span className="tabular-nums">
           {groups.length} {kind === "series" ? "个系列" : "位作者"} · {totalBooks} 部作品
         </span>
         <button
           type="button"
           onClick={onToggleAll}
-          className="rounded-full border border-ink/15 px-2.5 py-1 text-[11.5px] transition hover:border-ink/25 hover:bg-ink/5 hover:text-ink"
+          className="rounded-full border border-ink/15 px-2.5 py-1 text-[17.25px] transition hover:border-ink/25 hover:bg-ink/5 hover:text-ink"
         >
           {allExpanded ? "全部折叠" : "全部展开"}
         </button>
@@ -147,17 +147,17 @@ function AuthorGroupRow({
             {kind === "author" ? (
               <Link
                 to={authorPath(group.name)}
-                className="block truncate font-serif text-[15px] font-medium text-ink transition hover:text-seal hover:underline"
+                className="block truncate font-serif text-[22.5px] font-medium text-ink transition hover:text-seal hover:underline"
                 title={`查看 ${group.name} 的作者页`}
               >
                 {group.name}
               </Link>
             ) : (
-              <span className="block truncate font-serif text-[15px] font-medium text-ink">
+              <span className="block truncate font-serif text-[22.5px] font-medium text-ink">
                 {group.name}
               </span>
             )}
-            <span className="text-[11.5px] text-ink-soft">{group.count} 部</span>
+            <span className="text-[17.25px] text-ink-soft">{group.count} 部</span>
           </div>
 
           {group.previews.length > 0 && (
@@ -178,7 +178,7 @@ function AuthorGroupRow({
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <span
-            className="inline-flex items-center gap-1 text-[12.5px] tabular-nums text-ink-soft"
+            className="inline-flex items-center gap-1 text-[18.75px] tabular-nums text-ink-soft"
             title={
               group.average === null
                 ? "全部作品均未评分"
@@ -191,7 +191,7 @@ function AuthorGroupRow({
             {group.average === null ? "—" : group.average.toFixed(1)}
           </span>
           <span
-            className={`rounded-full border px-2 py-0.5 text-[11px] ${preference.className}`}
+            className={`rounded-full border px-2 py-0.5 text-[16.5px] ${preference.className}`}
           >
             {preference.label}
           </span>
@@ -199,7 +199,7 @@ function AuthorGroupRow({
             <button
               type="button"
               onClick={onOnlyAuthor}
-              className="rounded-full border border-ink/15 px-2.5 py-0.5 text-[11px] text-ink-soft transition hover:border-seal/40 hover:bg-seal/10 hover:text-seal"
+              className="rounded-full border border-ink/15 px-2.5 py-0.5 text-[16.5px] text-ink-soft transition hover:border-seal/40 hover:bg-seal/10 hover:text-seal"
             >
               {kind === "series" ? "只看此系列" : "只看 TA"}
             </button>

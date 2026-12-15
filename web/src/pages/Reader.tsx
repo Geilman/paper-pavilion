@@ -782,7 +782,7 @@ export default function Reader() {
             />
             {displayOpen && (
               <div className="absolute bottom-full right-0 z-40 mb-2 w-64 rounded-2xl border border-white/15 bg-[#1f1f20]/95 p-3 text-white shadow-2xl backdrop-blur-xl">
-                <p className="px-1 text-[10px] uppercase tracking-[0.16em] text-white/45">
+                <p className="px-1 text-[15px] uppercase tracking-[0.16em] text-white/45">
                   阅读方向
                 </p>
                 <button
@@ -796,7 +796,7 @@ export default function Reader() {
 
                 <div className="my-3 h-px bg-white/10" />
 
-                <p className="px-1 text-[10px] uppercase tracking-[0.16em] text-white/45">
+                <p className="px-1 text-[15px] uppercase tracking-[0.16em] text-white/45">
                   {scrollMode ? "滚动显示" : "页面适配"}
                 </p>
                 <div className="mt-1 grid grid-cols-2 gap-1">
@@ -821,7 +821,7 @@ export default function Reader() {
 
                 {!scrollMode && (
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="px-1 text-[10px] uppercase tracking-[0.16em] text-white/45">
+                    <span className="px-1 text-[15px] uppercase tracking-[0.16em] text-white/45">
                       缩放
                     </span>
                     <div className="flex items-center gap-1">
@@ -915,7 +915,7 @@ function ToolButton({
       onClick={onClick}
       disabled={disabled}
       title={`${label}（${hint}）`}
-      className={`rounded-full px-2.5 py-1.5 text-xs transition sm:text-sm ${
+      className={`whitespace-nowrap rounded-full px-0.5 py-1.5 text-xs transition sm:px-2.5 sm:text-sm ${
         active ? "bg-white/20 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
       } disabled:cursor-default disabled:opacity-30`}
     >

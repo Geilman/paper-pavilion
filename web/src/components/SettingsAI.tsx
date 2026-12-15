@@ -112,7 +112,7 @@ export default function SettingsAI() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span
-            className={`rounded-full px-2.5 py-1 text-[11px] ring-1 ${
+            className={`rounded-full px-2.5 py-1 text-[16.5px] ring-1 ${
               form.enabled
                 ? "bg-seal/10 text-seal ring-seal/20"
                 : "bg-ink/5 text-ink-soft ring-ink/15"

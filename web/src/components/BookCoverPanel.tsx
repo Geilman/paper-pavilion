@@ -194,7 +194,7 @@ export default function BookCoverPanel({ book, onClose, onSaved }: BookCoverPane
                     loading="lazy"
                     className="aspect-[182/257] w-full object-cover"
                   />
-                  <span className="absolute bottom-0.5 right-0.5 rounded bg-black/65 px-1 text-[9px] tabular-nums text-white/90">
+                  <span className="absolute bottom-0.5 right-0.5 rounded bg-black/65 px-1 text-[13.5px] tabular-nums text-white/90">
                     {page.index + 1}
                   </span>
                 </button>

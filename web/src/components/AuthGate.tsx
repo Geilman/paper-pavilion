@@ -16,7 +16,7 @@ function Brand() {
       </span>
       <div>
         <p className="font-serif text-xl leading-none text-ink">纸间阁</p>
-        <p className="mt-1 text-[11px] tracking-[0.2em] text-ink-soft">PAPER PAVILION</p>
+        <p className="mt-1 text-[16.5px] tracking-[0.2em] text-ink-soft">PAPER PAVILION</p>
       </div>
     </div>
   )
@@ -34,7 +34,7 @@ function AuthShell({ children }: { children: ReactNode }) {
         <div className="mt-7 rounded-2xl border border-ink/12 bg-paper-deep/70 p-6 shadow-[0_24px_70px_-30px_rgba(30,28,25,0.35)] backdrop-blur-xl sm:p-7">
           {children}
         </div>
-        <p className="mt-5 text-center text-[11px] tracking-wide text-ink-soft/70">
+        <p className="mt-5 text-center text-[16.5px] tracking-wide text-ink-soft/70">
           NAS 漫画库 · 单用户访问
         </p>
       </div>
@@ -88,13 +88,13 @@ function LoginScreen({ status, onAuthed }: { status: AuthStatus; onAuthed: (next
 
   return (
     <AuthShell>
-      <p className="text-[11px] font-medium tracking-[0.18em] text-seal">
+      <p className="text-[16.5px] font-medium tracking-[0.18em] text-seal">
         {firstRun ? "首次使用" : "欢迎回来"}
       </p>
       <h1 className="mt-2 font-serif text-2xl tracking-wide text-ink">
         {firstRun ? "为书库设置密码" : "登录纸间阁"}
       </h1>
-      <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+      <p className="mt-2 text-[19.5px] leading-relaxed text-ink-soft">
         {firstRun
           ? "密码只保存在这台设备上，用于保护你的漫画库。设置后即可开始阅读。"
           : "输入密码以继续阅读你的漫画库。"}
@@ -126,7 +126,7 @@ function LoginScreen({ status, onAuthed }: { status: AuthStatus; onAuthed: (next
           </label>
         )}
         {error && (
-          <p className="rounded-lg bg-red-500/10 px-3 py-2 text-[13px] text-red-700 dark:text-red-300" role="alert">
+          <p className="rounded-lg bg-red-500/10 px-3 py-2 text-[19.5px] text-red-700 dark:text-red-300" role="alert">
             {error}
           </p>
         )}

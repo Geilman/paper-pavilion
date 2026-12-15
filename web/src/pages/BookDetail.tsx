@@ -653,7 +653,7 @@ function PageThumb({
             className="h-full w-full object-contain"
           />
         </span>
-        <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] tabular-nums text-white/90">
+        <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1.5 py-0.5 text-[15px] tabular-nums text-white/90">
           {page.index + 1}
         </span>
       </Link>
@@ -711,7 +711,7 @@ function PageThumb({
 function InfoRow({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-4 border-b border-ink/15 py-1.5 sm:justify-start">
-      <dt className="w-20 shrink-0 text-ink-soft">{label}</dt>
+      <dt className="w-28 shrink-0 whitespace-nowrap text-ink-soft">{label}</dt>
       <dd className={`min-w-0 break-words ${mono ? "font-mono text-xs" : ""}`}>{value}</dd>
     </div>
   )

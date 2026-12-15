@@ -207,11 +207,11 @@ export default function AiSuggestDialog({ book, onClose, onApplied }: AiSuggestD
                     </span>
                     <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
                       <p className="min-w-0 break-words text-ink-soft/80">
-                        <span className="mr-1 text-[10px] uppercase tracking-wide">现在</span>
+                        <span className="mr-1 text-[15px] uppercase tracking-wide">现在</span>
                         {currentValue(book, field) || "—"}
                       </p>
                       <p className="min-w-0 break-words text-ink">
-                        <span className="mr-1 text-[10px] uppercase tracking-wide text-seal">
+                        <span className="mr-1 text-[15px] uppercase tracking-wide text-seal">
                           建议
                         </span>
                         {suggestedValue(result, field)}

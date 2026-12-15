@@ -10,8 +10,8 @@ type BookContextMenuProps = {
   onClose: () => void
 }
 
-const MENU_WIDTH = 196
-const MENU_HEIGHT = 112
+const MENU_WIDTH = 240
+const MENU_HEIGHT = 150
 
 export default function BookContextMenu({
   book,
@@ -53,11 +53,11 @@ export default function BookContextMenu({
       ref={ref}
       role="menu"
       aria-label={`${label} 操作`}
-      className="fixed z-50 w-[196px] overflow-hidden rounded-xl border border-ink/15 bg-paper py-1.5 shadow-2xl"
+      className="fixed z-50 w-[240px] overflow-hidden rounded-xl border border-ink/15 bg-paper py-1.5 shadow-2xl"
       style={{ left, top }}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <p className="truncate px-3 pb-1.5 pt-1 text-[11px] text-ink-soft">{label}</p>
+      <p className="truncate px-3 pb-1.5 pt-1 text-[16.5px] text-ink-soft">{label}</p>
       <button
         type="button"
         role="menuitem"

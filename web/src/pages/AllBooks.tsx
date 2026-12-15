@@ -403,7 +403,7 @@ export default function AllBooks() {
             onSelect={(author) => setFilters((current) => ({ ...current, author }))}
           />
           {filtersActive && (
-            <span className="px-1 text-[11px] tabular-nums text-ink-soft/80">
+            <span className="px-1 text-[16.5px] tabular-nums text-ink-soft/80">
               {activeFiltered} / {activeTotal}
             </span>
           )}
@@ -468,7 +468,7 @@ export default function AllBooks() {
             }
             aria-pressed={filters.incomplete}
             title="只显示缺少作者、标签或评分的作品"
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12px] transition ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[18px] transition ${
               filters.incomplete
                 ? "border-seal/40 bg-seal/10 text-seal"
                 : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
@@ -532,7 +532,7 @@ export default function AllBooks() {
             type="button"
             onClick={clearFilters}
             disabled={!filtersActive && sortIsDefault && groupSortIsDefault}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-40"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[18px] text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-40"
           >
             <svg
               viewBox="0 0 24 24"
@@ -555,7 +555,7 @@ export default function AllBooks() {
             onClick={() => setMobileFiltersOpen((open) => !open)}
             aria-expanded={mobileFiltersOpen}
             aria-controls="library-filters"
-            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[12px] transition ${
+            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[18px] transition ${
               mobileFiltersOpen || activeFilterCount > 0
                 ? "border-seal/40 bg-seal/10 text-seal"
                 : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
@@ -573,7 +573,7 @@ export default function AllBooks() {
             </svg>
             筛选
             {activeFilterCount > 0 && (
-              <span className="rounded-full bg-seal px-1.5 text-[10px] font-medium tabular-nums text-[#0e0e10]">
+              <span className="rounded-full bg-seal px-1.5 text-[15px] font-medium tabular-nums text-[#0e0e10]">
                 {activeFilterCount}
               </span>
             )}
@@ -592,7 +592,7 @@ export default function AllBooks() {
             <button
               type="button"
               onClick={clearFilters}
-              className="h-9 rounded-full px-2.5 text-[12px] text-ink-soft transition hover:bg-ink/5 hover:text-ink"
+              className="h-9 rounded-full px-2.5 text-[18px] text-ink-soft transition hover:bg-ink/5 hover:text-ink"
             >
               清除筛选
             </button>
@@ -618,7 +618,7 @@ export default function AllBooks() {
             onChange={(event) => setQuery(event.target.value)}
             aria-label="搜索书名、作者或标签"
             placeholder="搜索书名或作者…"
-            className="h-9 w-full rounded-full border border-ink/15 bg-paper pl-8 pr-9 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)]"
+            className="h-9 w-full rounded-full border border-ink/15 bg-paper pl-8 pr-9 text-[19.5px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)] dark:focus:bg-white/5 dark:focus:shadow-[0_0_0_3px_rgba(113,147,237,0.24)]"
           />
           {query ? (
             <button
@@ -631,7 +631,7 @@ export default function AllBooks() {
               ×
             </button>
           ) : (
-            <span className="pointer-events-none absolute right-2.5 hidden rounded border border-ink/15 bg-paper px-1.5 text-[11px] text-ink-soft/70 sm:block">
+            <span className="pointer-events-none absolute right-2.5 hidden rounded border border-ink/15 bg-paper px-1.5 text-[16.5px] text-ink-soft/70 sm:block">
               /
             </span>
           )}
@@ -870,7 +870,7 @@ function Pagination({
     <nav
       aria-label="分页"
       aria-busy={loading}
-      className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[12.5px] text-ink-soft"
+      className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[18.75px] text-ink-soft"
     >
       <button
         type="button"
@@ -962,7 +962,7 @@ function Dropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
-        className={`inline-flex h-9 max-w-[10rem] items-center gap-2 rounded-full border px-3 text-[12.5px] transition ${
+        className={`inline-flex h-9 max-w-[10rem] items-center gap-2 rounded-full border px-3 text-[18.75px] transition ${
           active
             ? "border-seal/30 bg-seal/15 text-seal"
             : "border-ink/15 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
@@ -970,7 +970,7 @@ function Dropdown({
       >
         <span className="truncate">{selected?.label ?? label}</span>
         {selected?.count !== undefined && (
-          <span className="rounded-full bg-ink/5 px-1.5 text-[10px] tabular-nums text-ink-soft">
+          <span className="rounded-full bg-ink/5 px-1.5 text-[15px] tabular-nums text-ink-soft">
             {selected.count}
           </span>
         )}
@@ -1005,7 +1005,7 @@ function Dropdown({
                       onChange(option.value)
                       setOpen(false)
                     }}
-                    className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[19.5px] transition ${
                       isSelected ? "bg-seal/15 text-seal" : "text-ink hover:bg-ink/5"
                     }`}
                   >
@@ -1027,7 +1027,7 @@ function Dropdown({
                       <span className="truncate">{option.label}</span>
                     </span>
                     {option.count !== undefined && (
-                      <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">
+                      <span className="shrink-0 text-[16.5px] tabular-nums text-ink-soft">
                         {option.count}
                       </span>
                     )}
@@ -1098,7 +1098,7 @@ function AuthorPicker({
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[12.5px] transition ${
+        className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[18.75px] transition ${
           selected !== ALL_FILTER
             ? "border-seal/30 bg-seal/15 text-seal"
             : "border-ink/15 bg-paper text-ink-soft hover:border-ink/20 hover:text-ink"
@@ -1119,7 +1119,7 @@ function AuthorPicker({
         <span className="max-w-[7rem] truncate">
           {selected === ALL_FILTER ? "作者" : selected}
         </span>
-        <span className="rounded-full bg-ink/5 px-1.5 text-[10px] tabular-nums text-ink-soft">
+        <span className="rounded-full bg-ink/5 px-1.5 text-[15px] tabular-nums text-ink-soft">
           {authors.length || total}
         </span>
         <svg
@@ -1156,12 +1156,12 @@ function AuthorPicker({
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="搜索作者…"
                 aria-label="搜索作者"
-                className="h-9 w-full rounded-full border border-ink/15 bg-paper-deep pl-8 pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white dark:focus:bg-white/5"
+                className="h-9 w-full rounded-full border border-ink/15 bg-paper-deep pl-8 pr-3 text-[19.5px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-seal focus:bg-white dark:focus:bg-white/5"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between px-3 py-2 text-[11px] text-ink-soft">
+          <div className="flex items-center justify-between px-3 py-2 text-[16.5px] text-ink-soft">
             <span>匹配 {visibleAuthors.length} 位作者</span>
             <div className="flex items-center gap-0.5 rounded-full bg-paper-deep p-0.5">
               {(
@@ -1175,7 +1175,7 @@ function AuthorPicker({
                   type="button"
                   onClick={() => setSortBy(value)}
                   aria-pressed={sortBy === value}
-                  className={`rounded-full px-2 py-0.5 text-[10.5px] transition ${
+                  className={`rounded-full px-2 py-0.5 text-[15.75px] transition ${
                     sortBy === value
                       ? "bg-white text-ink shadow-sm dark:bg-white/10"
                       : "text-ink-soft hover:text-ink"
@@ -1194,14 +1194,14 @@ function AuthorPicker({
                 role="option"
                 aria-selected={selected === ALL_FILTER}
                 onClick={() => pick(ALL_FILTER)}
-                className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[19.5px] transition ${
                   selected === ALL_FILTER
                     ? "bg-seal/15 text-seal"
                     : "text-ink hover:bg-ink/5"
                 }`}
               >
                 <span>全部作者</span>
-                <span className="text-[11px] tabular-nums text-ink-soft">{total}</span>
+                <span className="text-[16.5px] tabular-nums text-ink-soft">{total}</span>
               </button>
             </li>
             {visibleAuthors.map((author) => (
@@ -1211,21 +1211,21 @@ function AuthorPicker({
                   role="option"
                   aria-selected={selected === author.value}
                   onClick={() => pick(author.value)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-[19.5px] transition ${
                     selected === author.value
                       ? "bg-seal/15 text-seal"
                       : "text-ink hover:bg-ink/5"
                   }`}
                 >
                   <span className="truncate">{author.label}</span>
-                  <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">
+                  <span className="shrink-0 text-[16.5px] tabular-nums text-ink-soft">
                     {author.count}
                   </span>
                 </button>
               </li>
             ))}
             {visibleAuthors.length === 0 && (
-              <li className="px-3 py-6 text-center text-[12px] text-ink-soft">
+              <li className="px-3 py-6 text-center text-[18px] text-ink-soft">
                 没有匹配的作者
               </li>
             )}
@@ -1287,7 +1287,7 @@ function BookTable({
         className="w-full min-w-[320px] border-collapse text-left text-sm"
         aria-label="全部漫画列表"
       >
-        <thead className="text-[11px] uppercase tracking-wide text-ink-soft">
+        <thead className="text-[16.5px] uppercase tracking-wide text-ink-soft">
           <tr>
             <th scope="col" className="w-9 px-2 py-2.5">
               <input
@@ -1394,7 +1394,7 @@ function SortHeader({
         }`}
       >
         {label}
-        <span aria-hidden="true" className="text-[9px] text-ink-soft/60">
+        <span aria-hidden="true" className="text-[13.5px] text-ink-soft/60">
           {active ? (sort.direction === "asc" ? "▲" : "▼") : "↕"}
         </span>
       </button>
@@ -1446,15 +1446,15 @@ function BookRow({
           {label}
         </Link>
         <div className="mt-1 flex min-w-0 items-center gap-2 sm:hidden">
-          <span className="max-w-[7rem] truncate text-[11px] text-ink-soft">
+          <span className="max-w-[7rem] truncate text-[16.5px] text-ink-soft">
             {book.author || "未知作者"}
           </span>
           <RatingStars rating={book.rating} />
-          <span className="text-[10px] tabular-nums text-ink-soft/80">
+          <span className="text-[15px] tabular-nums text-ink-soft/80">
             {book.rating > 0 ? book.rating : "—"}
           </span>
           {book.tags.length > 0 && (
-            <span className="max-w-[6rem] truncate rounded-full bg-ink/5 px-1.5 py-0.5 text-[10px] text-ink-soft">
+            <span className="max-w-[6rem] truncate rounded-full bg-ink/5 px-1.5 py-0.5 text-[15px] text-ink-soft">
               #{book.tags[0]}
             </span>
           )}
@@ -1471,7 +1471,7 @@ function BookRow({
       <td className="hidden whitespace-nowrap px-3 py-2.5 sm:table-cell">
         <div className="flex items-center gap-1.5">
           <RatingStars rating={book.rating} />
-          <span className="text-[11px] tabular-nums text-ink-soft">
+          <span className="text-[16.5px] tabular-nums text-ink-soft">
             {book.rating > 0 ? book.rating : "—"}
           </span>
         </div>

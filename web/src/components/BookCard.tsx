@@ -6,7 +6,7 @@ export function RatingStars({ rating }: { rating: number }) {
   const value = Math.max(0, Math.min(5, Math.round(rating)))
   return (
     <span
-      className="whitespace-nowrap text-[11px] tracking-[0.08em] text-[#D4882A] dark:text-[#E0A458]"
+      className="whitespace-nowrap text-[16.5px] tracking-[0.08em] text-[#D4882A] dark:text-[#E0A458]"
       aria-label={`评分 ${value} 星`}
       title={`评分 ${value} 星`}
     >
@@ -56,24 +56,24 @@ export default function BookCard({
           }}
         />
 
-        <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
+        <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[15px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
           {formatCompactDate(book.addedAt)}
         </span>
         {book.uncensored && (
-          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-seal px-1.5 py-0.5 text-[10px] font-medium text-[#0e0e10] shadow-sm">
+          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-seal px-1.5 py-0.5 text-[15px] font-medium text-[#0e0e10] shadow-sm">
             无修正
           </span>
         )}
       </div>
 
       <h3
-        className="mt-2.5 line-clamp-2 text-[14px] font-medium leading-snug text-ink"
+        className="mt-2.5 line-clamp-2 text-[21px] font-medium leading-snug text-ink"
         title={book.title}
       >
         {book.title || "未命名"}
       </h3>
       <div className="mt-1 flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-[12px] text-ink-soft">
+        <p className="min-w-0 truncate text-[18px] text-ink-soft">
           {book.author || "未知作者"}
         </p>
         <RatingStars rating={book.rating} />

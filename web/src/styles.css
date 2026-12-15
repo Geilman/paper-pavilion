@@ -17,6 +17,25 @@
   --color-ink-soft: #a7a7aa;
   --color-seal: #7193ed;
   --color-grid: #2b2b2c;
+  /* UI typography scaled to 150% of the original scale. */
+  --text-xs: 18px;
+  --text-xs--line-height: 24px;
+  --text-sm: 21px;
+  --text-sm--line-height: 30px;
+  --text-base: 24px;
+  --text-base--line-height: 36px;
+  --text-lg: 27px;
+  --text-lg--line-height: 42px;
+  --text-xl: 30px;
+  --text-xl--line-height: 42px;
+  --text-2xl: 36px;
+  --text-2xl--line-height: 48px;
+  --text-3xl: 45px;
+  --text-3xl--line-height: 54px;
+  --text-4xl: 54px;
+  --text-4xl--line-height: 60px;
+  --text-5xl: 72px;
+  --text-5xl--line-height: 1;
   --font-serif: "LXGW WenKai", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --font-sans: "LXGW WenKai", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }
