@@ -16,6 +16,20 @@ export function RatingStars({ rating }: { rating: number }) {
   )
 }
 
+function CardRating({ rating }: { rating: number }) {
+  const value = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)))
+  if (value === 0) return null
+  return (
+    <span
+      className="whitespace-nowrap text-[13.5px] tracking-[0.06em] text-[#D4882A] dark:text-[#E0A458]"
+      aria-label={`评分 ${value} 星`}
+      title={`评分 ${value} 星`}
+    >
+      {"★".repeat(value)}
+    </span>
+  )
+}
+
 export default function BookCard({
   book,
   onMenu,
@@ -72,15 +86,15 @@ export default function BookCard({
         </span>
       </div>
 
+      <div className="mt-2.5 flex min-h-[1.15em] items-center justify-center">
+        <CardRating rating={book.rating} />
+      </div>
       <h3
-        className="mt-2.5 line-clamp-2 min-h-[2.75em] text-[21px] font-medium leading-snug text-ink"
+        className="mt-1 line-clamp-2 min-h-[2.75em] text-[18px] font-medium leading-snug text-ink"
         title={book.title}
       >
         {book.title || "未命名"}
       </h3>
-      <div className="mt-1 flex items-center justify-end gap-2">
-        <RatingStars rating={book.rating} />
-      </div>
     </Link>
   )
 }
