@@ -317,14 +317,8 @@ export default function BookDetail() {
 
       </section>
 
-      <section ref={gridRef} aria-labelledby="pages-heading" className="scroll-mt-20">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="pages-heading" className="font-serif text-lg font-semibold">
-              页面缩略图
-            </h2>
-            <p className="mt-1 text-xs text-ink-soft">点任意一页，从该页开始阅读。</p>
-          </div>
+      <section ref={gridRef} aria-label="页面缩略图" className="scroll-mt-20">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex items-center gap-3">
             {/* Narrow screens keep the 3-column grid: 6/8/10 columns would shrink
                 each thumbnail below a comfortable tap target, so hide the control. */}
