@@ -61,6 +61,10 @@ func Open(dataDir string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate schema: %w", err)
 	}
+	if _, err := db.Exec(`DELETE FROM settings WHERE key = 'ai.settings'`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("clean legacy settings: %w", err)
+	}
 	return &Store{db: db}, nil
 }
 

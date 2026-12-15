@@ -17,7 +17,6 @@ import {
   type Page,
   type PagesWriteResult,
 } from "../api/client"
-import AiSuggestDialog from "../components/AiSuggestDialog"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { ConfirmDialog, TextFieldDialog } from "../components/Dialog"
 import {
@@ -125,7 +124,6 @@ export default function BookDetail() {
   const [bookRenameOpen, setBookRenameOpen] = useState(false)
   const [filenameInput, setFilenameInput] = useState("")
   const [bookRenameError, setBookRenameError] = useState<string | null>(null)
-  const [aiOpen, setAiOpen] = useState(false)
   const [trashOpen, setTrashOpen] = useState(false)
   const [trashError, setTrashError] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
@@ -265,14 +263,6 @@ export default function BookDetail() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAiOpen(true)}
-              disabled={writePending}
-              className="rounded-full border border-seal/40 bg-seal/10 px-3 py-1 text-xs text-seal transition hover:bg-seal/15 disabled:opacity-50"
-            >
-              AI 补全
-            </button>
             <button
               type="button"
               onClick={() => setEditing(true)}
@@ -525,16 +515,6 @@ export default function BookDetail() {
           onChange={setFilenameInput}
           onSubmit={() => void submitBookRename()}
           onClose={() => setBookRenameOpen(false)}
-        />
-      )}
-
-      {aiOpen && (
-        <AiSuggestDialog
-          book={book}
-          onClose={() => setAiOpen(false)}
-          onApplied={(updated) => {
-            queryClient.setQueryData(["book", bookId], updated)
-          }}
         />
       )}
 

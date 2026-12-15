@@ -12,7 +12,6 @@ import {
 } from "../api/client"
 import { ConfirmDialog } from "../components/Dialog"
 import SettingsAccount from "../components/SettingsAccount"
-import SettingsAI from "../components/SettingsAI"
 import SettingsTags from "../components/SettingsTags"
 import { formatBytes, formatDateTime, gradientFor, initialOf } from "../lib/utils"
 
@@ -39,7 +38,6 @@ type TrashAction = { kind: "restore" | "delete"; item: TrashItem }
 const SECTIONS = [
   { id: "settings-scan", label: "扫描" },
   { id: "settings-tags", label: "标签" },
-  { id: "settings-ai", label: "AI" },
   { id: "settings-account", label: "账户" },
   { id: "settings-trash", label: "回收站" },
 ]
@@ -133,7 +131,7 @@ export default function Settings() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="text-sm text-ink-soft">扫描书库、整理标签、配置 AI 元数据助手与账户访问。</p>
+        <p className="text-sm text-ink-soft">扫描书库、整理标签、管理回收站与账户访问。</p>
         <nav
           aria-label="设置分区"
           className="sticky top-2 z-10 mt-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-ink/15 bg-paper-deep p-1 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)]"
@@ -253,10 +251,6 @@ export default function Settings() {
 
       <div id="settings-tags" className="scroll-mt-20">
         <SettingsTags />
-      </div>
-
-      <div id="settings-ai" className="scroll-mt-20">
-        <SettingsAI />
       </div>
 
       <div id="settings-account" className="scroll-mt-20">
