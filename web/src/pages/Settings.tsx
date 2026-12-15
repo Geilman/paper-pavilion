@@ -36,14 +36,6 @@ function messageOf(error: unknown, fallback: string): string {
 
 type TrashAction = { kind: "restore" | "delete"; item: TrashItem }
 
-const SECTIONS = [
-  { id: "settings-scan", label: "扫描" },
-  { id: "settings-library", label: "书库" },
-  { id: "settings-tags", label: "标签" },
-  { id: "settings-account", label: "账户" },
-  { id: "settings-trash", label: "回收站" },
-]
-
 const LIBRARY_PAGING_OPTIONS: {
   value: LibraryPaging
   label: string
@@ -147,24 +139,6 @@ export default function Settings() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <p className="text-sm text-ink-soft">调整书库浏览、扫描书库、整理标签、管理回收站与账户访问。</p>
-        <nav
-          aria-label="设置分区"
-          className="sticky top-2 z-10 mt-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-ink/15 bg-paper-deep p-1 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)]"
-        >
-          {SECTIONS.map((section) => (
-            <a
-              key={section.id}
-              href={`#${section.id}`}
-              className="rounded-full px-3 py-1.5 text-[18px] text-ink-soft transition hover:bg-ink/5 hover:text-ink"
-            >
-              {section.label}
-            </a>
-          ))}
-        </nav>
-      </header>
-
       <section
         id="settings-scan"
         aria-labelledby="scan-heading"
