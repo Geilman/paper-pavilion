@@ -68,18 +68,6 @@ export default function Layout() {
 
   return (
     <div className="min-h-dvh overflow-x-clip text-ink">
-      {isHome && (
-        <div className="w-full overflow-hidden border-b border-ink/15">
-          <img
-            src="hero.jpg"
-            alt=""
-            width={2000}
-            height={480}
-            fetchPriority="high"
-            className="block h-[150px] w-full object-cover sm:h-[clamp(260px,24vw,480px)]"
-          />
-        </div>
-      )}
       <div className="mx-auto w-full max-w-[1380px] px-4 pb-16 pt-6 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           {isBookDetail || isAuthorPage ? (
