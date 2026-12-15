@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   formatBytes,
+  formatSizeMB,
   formatCompactDate,
   formatDate,
   formatDateTime,
@@ -39,6 +40,15 @@ describe("hashSeed", () => {
   it("返回非负整数", () => {
     expect(Number.isInteger(hashSeed("纸间阁"))).toBe(true)
     expect(hashSeed("纸间阁")).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe("formatSizeMB", () => {
+  it("统一以 MB 显示", () => {
+    expect(formatSizeMB(0)).toBe("0 MB")
+    expect(formatSizeMB(512 * 1024)).toBe("0.5 MB")
+    expect(formatSizeMB(6.8 * 1024 * 1024)).toBe("6.8 MB")
+    expect(formatSizeMB(150 * 1024 * 1024)).toBe("150 MB")
   })
 })
 

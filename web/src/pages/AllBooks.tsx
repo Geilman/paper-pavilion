@@ -19,12 +19,17 @@ import {
 import type { BooksOutletContext } from "../lib/layout"
 import { libraryGridClass } from "../lib/libraryGrid"
 import {
+  DEFAULT_GROUP_CARD_COLS,
   DEFAULT_LIBRARY_COLS,
+  parseGroupCardCols,
   parseLibraryCols,
+  readGroupCardCols,
   readGroupKind,
   readLibraryCols,
+  saveGroupCardCols,
   saveGroupKind,
   saveLibraryCols,
+  type GroupCardCols,
   type GroupKind,
   type ThumbCols,
 } from "../lib/prefs"
@@ -77,6 +82,9 @@ const GROUP_SORT_OPTIONS: { value: GroupSortKey; label: string }[] = [
 const LIBRARY_COLUMN_OPTIONS: { value: string; label: string }[] = [6, 8, 10].map(
   (cols) => ({ value: String(cols), label: `每行 ${cols} 部` }),
 )
+const GROUP_COLUMN_OPTIONS: { value: string; label: string }[] = [2, 3].map(
+  (cols) => ({ value: String(cols), label: `每行 ${cols} 列` }),
+)
 
 const SORT_LABELS: Record<SortKey, string> = {
   title: "标题",
@@ -97,6 +105,7 @@ export default function AllBooks() {
   const [groupSort, setGroupSort] = useState<GroupSort>(DEFAULT_GROUP_SORT)
   const [groupBy, setGroupBy] = useState<GroupKind>(readGroupKind)
   const [libraryCols, setLibraryCols] = useState<ThumbCols>(readLibraryCols)
+  const [groupCols, setGroupCols] = useState<GroupCardCols>(readGroupCardCols)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
   const [page, setPage] = useState(1)
   const [debouncedQuery, setDebouncedQuery] = useState(query)
@@ -326,9 +335,10 @@ export default function AllBooks() {
     setLibraryCols(cols)
     saveLibraryCols(cols)
   }
-
-  const onlySeries = (name: string) => {
-    setFilters((current) => ({ ...current, series: name }))
+  const changeGroupCols = (value: string) => {
+    const cols = parseGroupCardCols(value)
+    setGroupCols(cols)
+    saveGroupCardCols(cols)
   }
 
   const clearFilters = () => {
@@ -356,10 +366,6 @@ export default function AllBooks() {
     setExpandedAuthors(
       allGroupsExpanded ? new Set() : new Set(groups.map((group) => group.name)),
     )
-  }
-
-  const onlyAuthor = (name: string) => {
-    setFilters((current) => ({ ...current, author: name }))
   }
 
   const toggleSelected = (id: number) => {
@@ -519,11 +525,15 @@ export default function AllBooks() {
           {view !== "list" && (
             <div className="hidden sm:block">
               <Dropdown
-                label="每行显示数量"
-                value={String(libraryCols)}
-                active={libraryCols !== DEFAULT_LIBRARY_COLS}
-                onChange={changeLibraryCols}
-                options={LIBRARY_COLUMN_OPTIONS}
+                label={isGroup ? "每行卡片列数" : "每行显示数量"}
+                value={isGroup ? String(groupCols) : String(libraryCols)}
+                active={
+                  isGroup
+                    ? groupCols !== DEFAULT_GROUP_CARD_COLS
+                    : libraryCols !== DEFAULT_LIBRARY_COLS
+                }
+                onChange={isGroup ? changeGroupCols : changeLibraryCols}
+                options={isGroup ? GROUP_COLUMN_OPTIONS : LIBRARY_COLUMN_OPTIONS}
               />
             </div>
           )}
@@ -689,12 +699,11 @@ export default function AllBooks() {
             <AuthorGroups
               groups={groups}
               expanded={expandedAuthors}
-              filteredAuthor={groupBy === "series" ? filters.series : filters.author}
               columns={libraryCols}
+              groupCols={groupCols}
               kind={groupBy}
               onToggle={toggleAuthor}
               onToggleAll={toggleAllAuthors}
-              onOnlyAuthor={groupBy === "series" ? onlySeries : onlyAuthor}
               onMenu={openBookMenu}
             />
           ) : view === "list" ? (

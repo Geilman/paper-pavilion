@@ -35,6 +35,12 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(digits)} ${units[index]}`
 }
 
+export function formatSizeMB(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB"
+  const mb = bytes / (1024 * 1024)
+  return `${mb.toFixed(mb >= 100 ? 0 : 1)} MB`
+}
+
 export function formatDate(value: string | number | undefined): string {
   if (value === undefined || value === "") return "—"
   const date = typeof value === "number" ? new Date(value * 1000) : new Date(value)

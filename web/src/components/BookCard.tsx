@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom"
 import { coverUrl, type Book } from "../api/client"
-import { formatCompactDate, gradientFor, initialOf } from "../lib/utils"
+import { formatCompactDate, formatSizeMB, gradientFor, initialOf } from "../lib/utils"
 
 export function RatingStars({ rating }: { rating: number }) {
   const value = Math.max(0, Math.min(5, Math.round(rating)))
@@ -59,23 +59,28 @@ export default function BookCard({
         <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[15px] tabular-nums text-white/85 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
           {formatCompactDate(book.addedAt)}
         </span>
-        {book.uncensored && (
-          <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-seal px-1.5 py-0.5 text-[15px] font-medium text-[#0e0e10] shadow-sm">
-            无修正
+        <div className="pointer-events-none absolute right-2 top-2 flex flex-col items-end gap-1">
+          {book.uncensored && (
+            <span className="rounded-md bg-seal px-1.5 py-0.5 text-[15px] font-medium text-[#0e0e10] shadow-sm">
+              无修正
+            </span>
+          )}
+          <span className="rounded-md bg-black/60 px-1.5 py-0.5 text-[15px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
+            {formatSizeMB(book.size)}
           </span>
-        )}
+        </div>
+        <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[15px] tabular-nums text-white/90 opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
+          {book.pageCount}P
+        </span>
       </div>
 
       <h3
-        className="mt-2.5 line-clamp-2 text-[21px] font-medium leading-snug text-ink"
+        className="mt-2.5 line-clamp-2 min-h-[2.75em] text-[21px] font-medium leading-snug text-ink"
         title={book.title}
       >
         {book.title || "未命名"}
       </h3>
-      <div className="mt-1 flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-[18px] text-ink-soft">
-          {book.author || "未知作者"}
-        </p>
+      <div className="mt-1 flex items-center justify-end gap-2">
         <RatingStars rating={book.rating} />
       </div>
     </Link>

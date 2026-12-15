@@ -2,15 +2,19 @@
 import { afterEach, describe, expect, it } from "vitest"
 import {
   ALL_BOOKS_VIEW_KEY,
+  GROUP_CARD_COLS_KEY,
   LIBRARY_COLS_KEY,
   THUMB_COLS_KEY,
   parseAllBooksView,
+  parseGroupCardCols,
   parseLibraryCols,
   parseThumbCols,
   readAllBooksView,
+  readGroupCardCols,
   readLibraryCols,
   readThumbCols,
   saveAllBooksView,
+  saveGroupCardCols,
   saveLibraryCols,
   saveThumbCols,
 } from "./prefs"
@@ -85,5 +89,23 @@ describe("persisted preferences", () => {
     expect(readThumbCols()).toBe(8)
     expect(readAllBooksView()).toBe("grid")
     expect(readLibraryCols()).toBe(6)
+  })
+})
+
+describe("parseGroupCardCols", () => {
+  it("只接受 2 / 3，其余回退 3", () => {
+    expect(parseGroupCardCols("2")).toBe(2)
+    expect(parseGroupCardCols("3")).toBe(3)
+    expect(parseGroupCardCols(null)).toBe(3)
+    expect(parseGroupCardCols("4")).toBe(3)
+  })
+})
+
+describe("group card columns persistence", () => {
+  it("读写作者卡片列数", () => {
+    expect(readGroupCardCols()).toBe(3)
+    saveGroupCardCols(2)
+    expect(window.localStorage.getItem(GROUP_CARD_COLS_KEY)).toBe("2")
+    expect(readGroupCardCols()).toBe(2)
   })
 })
