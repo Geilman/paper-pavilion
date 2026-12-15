@@ -118,7 +118,6 @@ export default function AllBooks() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [batchOpen, setBatchOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [expandedAuthors, setExpandedAuthors] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<{ book: Book; x: number; y: number } | null>(null)
   const [deletingBook, setDeletingBook] = useState<Book | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -344,27 +343,9 @@ export default function AllBooks() {
     setFilters(EMPTY_BOOK_FILTERS)
     setSort(DEFAULT_BOOK_SORT)
     setGroupSort(DEFAULT_GROUP_SORT)
-    setExpandedAuthors(new Set())
     setSelectedIds(new Set())
     setMobileFiltersOpen(false)
     setQuery("")
-  }
-
-  const toggleAuthor = (name: string) => {
-    setExpandedAuthors((current) => {
-      const next = new Set(current)
-      if (next.has(name)) next.delete(name)
-      else next.add(name)
-      return next
-    })
-  }
-
-  const allGroupsExpanded =
-    groups.length > 0 && groups.every((group) => expandedAuthors.has(group.name))
-  const toggleAllAuthors = () => {
-    setExpandedAuthors(
-      allGroupsExpanded ? new Set() : new Set(groups.map((group) => group.name)),
-    )
   }
 
   const toggleSelected = (id: number) => {
@@ -684,11 +665,7 @@ export default function AllBooks() {
           {isGroup ? (
             <AuthorGroups
               groups={groups}
-              expanded={expandedAuthors}
-              columns={libraryCols}
               groupCols={groupCols}
-              onToggle={toggleAuthor}
-              onToggleAll={toggleAllAuthors}
               onMenu={openBookMenu}
             />
           ) : view === "list" ? (
