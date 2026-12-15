@@ -39,9 +39,9 @@ const THUMB_GRID: Record<ThumbCols, string> = {
 }
 
 const THUMB_IMAGE_WIDTH: Record<ThumbCols, number> = {
-  6: 480,
-  8: 360,
-  10: 240,
+  6: 720,
+  8: 540,
+  10: 360,
 }
 
 
