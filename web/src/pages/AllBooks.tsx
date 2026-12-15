@@ -293,7 +293,6 @@ export default function AllBooks() {
         filters.series !== ALL_FILTER,
         filters.language !== ALL_FILTER,
         filters.rating !== "all",
-        filters.incomplete,
       ].filter(Boolean).length
 
   useEffect(() => {
@@ -447,24 +446,6 @@ export default function AllBooks() {
                 })),
               ]}
             />
-          )}
-
-          {!isGroup && (
-            <button
-              type="button"
-              onClick={() =>
-                setFilters((current) => ({ ...current, incomplete: !current.incomplete }))
-              }
-              aria-pressed={filters.incomplete}
-              title="只显示缺少作者、标签或评分的作品"
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[18px] transition ${
-                filters.incomplete
-                  ? "border-seal/40 bg-seal/10 text-seal"
-                  : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
-            >
-              待完善
-            </button>
           )}
 
           <Dropdown
