@@ -2,7 +2,7 @@ import { useState } from "react"
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
-import { fetchBook, fetchLibraryStats } from "../api/client"
+import { fetchAuthor, fetchBook, fetchLibraryStats } from "../api/client"
 import {
   readAllBooksView,
   saveAllBooksView,
@@ -38,6 +38,16 @@ export default function Layout() {
     enabled: detailBookId > 0,
   })
   const detailBook = detailBookQuery.data
+  const authorMatch = location.pathname.match(/^\/authors\/([^/]+)\/?$/)
+  const isAuthorPage = authorMatch !== null
+  const authorParam = authorMatch ? safeDecode(authorMatch[1]) : ""
+  const authorPageQuery = useQuery({
+    queryKey: ["author", authorParam],
+    queryFn: () => fetchAuthor(authorParam),
+    enabled: authorParam.length > 0,
+    retry: false,
+  })
+  const authorDisplayName = authorPageQuery.data?.name || authorParam
 
   const goBack = () => {
     const from = (location.state as { from?: unknown } | null)?.from
@@ -61,7 +71,7 @@ export default function Layout() {
     <div className="min-h-dvh overflow-x-clip bg-paper text-ink">
       <div className="mx-auto w-full max-w-[1380px] px-4 pb-16 pt-6 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-          {isBookDetail ? (
+          {isBookDetail || isAuthorPage ? (
             <nav
               aria-label="面包屑"
               className="flex min-w-0 items-center gap-2 text-[13.5px] text-ink-soft"
@@ -76,25 +86,36 @@ export default function Layout() {
               <span className="shrink-0 text-ink/30" aria-hidden="true">
                 /
               </span>
-              {detailBook ? (
-                <Link
-                  to={authorPath(detailBook.author)}
-                  className="max-w-[32vw] truncate transition hover:text-ink hover:underline sm:max-w-[220px]"
-                >
-                  {detailBook.author || "未知作者"}
-                </Link>
+              {isBookDetail ? (
+                <>
+                  {detailBook ? (
+                    <Link
+                      to={authorPath(detailBook.author)}
+                      className="max-w-[32vw] truncate transition hover:text-ink hover:underline sm:max-w-[220px]"
+                    >
+                      {detailBook.author || "未知作者"}
+                    </Link>
+                  ) : (
+                    <span className="shrink-0 text-ink/40">…</span>
+                  )}
+                  <span className="shrink-0 text-ink/30" aria-hidden="true">
+                    /
+                  </span>
+                  <span
+                    className="min-w-0 truncate font-semibold text-ink"
+                    aria-current="page"
+                  >
+                    {detailBook ? detailBook.title : "…"}
+                  </span>
+                </>
               ) : (
-                <span className="shrink-0 text-ink/40">…</span>
+                <span
+                  className="min-w-0 truncate font-semibold text-ink"
+                  aria-current="page"
+                >
+                  {authorDisplayName || "…"}
+                </span>
               )}
-              <span className="shrink-0 text-ink/30" aria-hidden="true">
-                /
-              </span>
-              <span
-                className="min-w-0 truncate font-semibold text-ink"
-                aria-current="page"
-              >
-                {detailBook ? detailBook.title : "…"}
-              </span>
             </nav>
           ) : (
             <div className="flex min-w-0 items-baseline gap-3">
@@ -214,4 +235,12 @@ function ViewButton({
       {label}
     </button>
   )
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
 }
