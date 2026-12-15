@@ -389,16 +389,6 @@ export default function AllBooks() {
 
   return (
     <div className="space-y-5">
-      <div className="overflow-hidden rounded-[18px] border border-ink/15 bg-paper-deep">
-        <img
-          src="hero.jpg"
-          alt=""
-          width={2000}
-          height={480}
-          fetchPriority="high"
-          className="aspect-[16/6] w-full object-cover sm:aspect-[25/6]"
-        />
-      </div>
       <div className="sticky top-2 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-[26px] border border-ink/15 bg-paper-deep px-2 py-2 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:top-[14px] sm:px-2.5">
         <div
           id="library-filters"
