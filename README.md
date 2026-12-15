@@ -20,46 +20,6 @@ docker compose up -d --build
 - `./data` 存数据库与缓存，挂载到容器 `/data`。
 - 两个目录都需要读写权限：页改写、整本改名与回收站都会写回漫画目录。
 
-## 目标设备
-
-以一台四盘位 NAS 为部署目标，镜像按 `linux/amd64` 构建：
-
-| 项目 | 规格 |
-| --- | --- |
-| 机型 | Z4 四盘位 NAS |
-| CPU | Intel Celeron J4125，4 核 2.7 GHz |
-| 核显 | Intel UHD Graphics 600 |
-| 内存 | 8 GB DDR4 2400 MHz |
-| 系统盘 | 16 GB eMMC 5.1 |
-| 存储 | 3.5 英寸 SATA 3.0 ×4，M.2 NVMe ×1 |
-| 网络 | 2.5GbE RJ-45 ×2 |
-| 架构 | `linux/amd64` |
-
-## NAS 部署配置（当前实例）
-
-NAS Docker 里建容器时使用下面这组配置；`/library` 与 `/data` 都必须勾选读写，删除页、整本改名、回收站和新建封面都要写回漫画目录。
-
-镜像已经把端口、目录、时区、`PUID/PGID`、无密码访问与启动扫描写成默认环境变量。NAS 的「环境」页可以留空，只需要正确设置端口映射和两个目录挂载；要改用户或密码时再覆盖对应变量。
-
-| 项目 | 值 |
-| --- | --- |
-| 镜像 | `paper-pavilion:latest`（`linux/amd64`） |
-| 端口 | 宿主 `18081` → 容器 `8080` |
-| 漫画目录 | `/我的文件/漫画图集/本子/comics` → `/library`（读写） |
-| 数据目录 | `/SSD/paper-pavilion/data` → `/data`（读写） |
-| 运行用户 | `PUID=1000`、`PGID=1000` |
-| 时区 | `TZ=Asia/Shanghai` |
-| 访问密码 | `AUTH_DISABLED=true`（内网无密码） |
-| 启动扫描 | `SCAN_ON_START=true` |
-
-镜像内默认 `AUTH_DISABLED=true`。要启用密码，必须同时设置 `AUTH_DISABLED=false` 和 `AUTH_PASSWORD`；显式 `AUTH_DISABLED=true` 的优先级高于密码。
-
-当前实例的删除 / 回收站已验证可用，前提是 `/library` 为读写挂载，且目录属主允许 `PUID:PGID` 创建文件。若仍报 `permission denied`：
-
-1. 先确认「文件夹路径」里 `/library` 的「只读」没有勾选；Docker 的「能力」页不是挂载读写开关。
-2. 把宿主机漫画目录属主改为 `1000:1000`；或在容器环境里加 `CHOWN_LIBRARY=true` 后**重新创建**容器（只重启不生效），入口脚本会非递归 chown 书库根目录。
-3. 临时用 `PUID=0`、`PGID=0` 重建容器可快速判断是不是权限问题；root 能写而 1000 不能写，就是属主/ACL 问题。
-
 ## 本地开发
 
 依赖 Go 1.27+、Node.js 22+。
