@@ -4,18 +4,22 @@ import {
   ALL_BOOKS_VIEW_KEY,
   GROUP_CARD_COLS_KEY,
   LIBRARY_COLS_KEY,
+  LIBRARY_PAGING_KEY,
   THUMB_COLS_KEY,
   parseAllBooksView,
   parseGroupCardCols,
   parseLibraryCols,
+  parseLibraryPaging,
   parseThumbCols,
   readAllBooksView,
   readGroupCardCols,
   readLibraryCols,
+  readLibraryPaging,
   readThumbCols,
   saveAllBooksView,
   saveGroupCardCols,
   saveLibraryCols,
+  saveLibraryPaging,
   saveThumbCols,
 } from "./prefs"
 
@@ -107,5 +111,23 @@ describe("group card columns persistence", () => {
     saveGroupCardCols(2)
     expect(window.localStorage.getItem(GROUP_CARD_COLS_KEY)).toBe("2")
     expect(readGroupCardCols()).toBe(2)
+  })
+})
+
+describe("library paging preference", () => {
+  it("默认无限下滚，只接受 paged / infinite", () => {
+    expect(parseLibraryPaging(null)).toBe("infinite")
+    expect(parseLibraryPaging("paged")).toBe("paged")
+    expect(parseLibraryPaging("infinite")).toBe("infinite")
+    expect(parseLibraryPaging("scroll")).toBe("infinite")
+  })
+
+  it("读写翻页方式", () => {
+    expect(readLibraryPaging()).toBe("infinite")
+    saveLibraryPaging("paged")
+    expect(window.localStorage.getItem(LIBRARY_PAGING_KEY)).toBe("paged")
+    expect(readLibraryPaging()).toBe("paged")
+    saveLibraryPaging("infinite")
+    expect(readLibraryPaging()).toBe("infinite")
   })
 })

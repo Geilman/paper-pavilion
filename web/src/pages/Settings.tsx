@@ -14,6 +14,7 @@ import { ConfirmDialog } from "../components/Dialog"
 import SettingsAccount from "../components/SettingsAccount"
 import SettingsTags from "../components/SettingsTags"
 import { formatBytes, formatDateTime, gradientFor, initialOf } from "../lib/utils"
+import { readLibraryPaging, saveLibraryPaging, type LibraryPaging } from "../lib/prefs"
 
 const STATE_LABEL: Record<ScanState, string> = {
   idle: "空闲",
@@ -37,9 +38,19 @@ type TrashAction = { kind: "restore" | "delete"; item: TrashItem }
 
 const SECTIONS = [
   { id: "settings-scan", label: "扫描" },
+  { id: "settings-library", label: "书库" },
   { id: "settings-tags", label: "标签" },
   { id: "settings-account", label: "账户" },
   { id: "settings-trash", label: "回收站" },
+]
+
+const LIBRARY_PAGING_OPTIONS: {
+  value: LibraryPaging
+  label: string
+  hint: string
+}[] = [
+  { value: "infinite", label: "无限下滚", hint: "滚动到列表底部时自动加载下一页" },
+  { value: "paged", label: "翻页切换", hint: "使用列表底部的页码按钮翻页" },
 ]
 
 export default function Settings() {
@@ -55,6 +66,12 @@ export default function Settings() {
     queryFn: fetchTrash,
     refetchOnMount: "always",
   })
+
+  const [paging, setPaging] = useState<LibraryPaging>(readLibraryPaging)
+  const changePaging = (next: LibraryPaging) => {
+    setPaging(next)
+    saveLibraryPaging(next)
+  }
 
   const scanMutation = useMutation({ mutationFn: triggerScan })
   const restoreMutation = useMutation({ mutationFn: (bookId: number) => restoreTrash(bookId) })
@@ -131,7 +148,7 @@ export default function Settings() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="text-sm text-ink-soft">扫描书库、整理标签、管理回收站与账户访问。</p>
+        <p className="text-sm text-ink-soft">调整书库浏览、扫描书库、整理标签、管理回收站与账户访问。</p>
         <nav
           aria-label="设置分区"
           className="sticky top-2 z-10 mt-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-ink/15 bg-paper-deep p-1 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.55)]"
@@ -247,6 +264,57 @@ export default function Settings() {
             </div>
           </div>
         )}
+      </section>
+
+      <section
+        id="settings-library"
+        aria-labelledby="library-heading"
+        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+      >
+        <div>
+          <h2 id="library-heading" className="font-serif text-lg font-semibold">
+            书库浏览
+          </h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            选择漫画列表的翻页方式，默认无限下滚；返回书库时会恢复上次的页码和滚动位置。
+          </p>
+        </div>
+        <div
+          role="radiogroup"
+          aria-label="书库翻页方式"
+          className="mt-4 grid gap-2 sm:grid-cols-2"
+        >
+          {LIBRARY_PAGING_OPTIONS.map((option) => {
+            const active = paging === option.value
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => changePaging(option.value)}
+                className={`flex flex-col items-start rounded-xl border px-4 py-3 text-left transition ${
+                  active
+                    ? "border-seal bg-seal/10 text-ink"
+                    : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+                }`}
+              >
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  <span
+                    aria-hidden="true"
+                    className={`grid h-4 w-4 place-items-center rounded-full border ${
+                      active ? "border-seal" : "border-ink/30"
+                    }`}
+                  >
+                    {active && <span className="h-2 w-2 rounded-full bg-seal" />}
+                  </span>
+                  {option.label}
+                </span>
+                <span className="mt-1 text-xs text-ink-soft">{option.hint}</span>
+              </button>
+            )
+          })}
+        </div>
       </section>
 
       <div id="settings-tags" className="scroll-mt-20">

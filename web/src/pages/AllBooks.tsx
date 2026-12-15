@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useLocation, useOutletContext, useSearchParams } from "react-router-dom"
 import { ApiError, fetchBookPage, fetchBooks, trashBook, type Book } from "../api/client"
 import AuthorGroups from "../components/AuthorGroups"
@@ -25,11 +25,18 @@ import {
   parseLibraryCols,
   readGroupCardCols,
   readLibraryCols,
+  readLibraryPaging,
   saveGroupCardCols,
   saveLibraryCols,
   type GroupCardCols,
+  type LibraryPaging,
   type ThumbCols,
 } from "../lib/prefs"
+import {
+  readLibrarySnapshot,
+  saveLibrarySnapshot,
+  type LibrarySnapshot,
+} from "../lib/libraryState"
 import {
   ALL_FILTER,
   EMPTY_BOOK_FILTERS,
@@ -107,12 +114,28 @@ export default function AllBooks() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get("q") ?? ""
   const searchRef = useRef<HTMLInputElement | null>(null)
-  const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
-  const [groupSort, setGroupSort] = useState<GroupSort>(DEFAULT_GROUP_SORT)
+  const [paging] = useState<LibraryPaging>(readLibraryPaging)
+  const [initial] = useState(() => {
+    const snapshot = readLibrarySnapshot()
+    const queryMatch = snapshot && snapshot.query === query ? snapshot : null
+    const pageMatch =
+      queryMatch && queryMatch.view === view && queryMatch.paging === paging
+        ? queryMatch
+        : null
+    return {
+      filters: queryMatch?.filters ?? EMPTY_BOOK_FILTERS,
+      sort: queryMatch?.sort ?? DEFAULT_BOOK_SORT,
+      groupSort: queryMatch?.groupSort ?? DEFAULT_GROUP_SORT,
+      page: pageMatch?.page ?? 1,
+      scrollY: pageMatch?.scrollY ?? 0,
+    }
+  })
+  const [sort, setSort] = useState<BookSort>(initial.sort)
+  const [groupSort, setGroupSort] = useState<GroupSort>(initial.groupSort)
   const [libraryCols, setLibraryCols] = useState<ThumbCols>(readLibraryCols)
   const [groupCols, setGroupCols] = useState<GroupCardCols>(readGroupCardCols)
-  const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
-  const [page, setPage] = useState(1)
+  const [filters, setFilters] = useState<BookFilters>(initial.filters)
+  const [page, setPage] = useState(initial.page)
   const [debouncedQuery, setDebouncedQuery] = useState(query)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
@@ -123,6 +146,51 @@ export default function AllBooks() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const pageSize = view === "list" ? LIST_PAGE_SIZE : GRID_PAGE_SIZE
+  const isGroup = view === "group"
+  const scrollYRef = useRef(initial.scrollY)
+  const restoredRef = useRef(false)
+  const snapshotRef = useRef<LibrarySnapshot>({
+    query,
+    view,
+    paging,
+    filters,
+    sort,
+    groupSort,
+    page,
+    scrollY: scrollYRef.current,
+  })
+  snapshotRef.current = {
+    query,
+    view,
+    paging,
+    filters,
+    sort,
+    groupSort,
+    page,
+    scrollY: scrollYRef.current,
+  }
+
+  // Remember the scroll position while the library is open; the snapshot is
+  // persisted on state changes and on leaving the page.
+  useEffect(() => {
+    const persist = () =>
+      saveLibrarySnapshot({ ...snapshotRef.current, scrollY: scrollYRef.current })
+    const onScroll = () => {
+      if (!restoredRef.current) return
+      scrollYRef.current = window.scrollY
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("pagehide", persist)
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("pagehide", persist)
+      persist()
+    }
+  }, [])
+
+  useEffect(() => {
+    saveLibrarySnapshot({ ...snapshotRef.current, scrollY: scrollYRef.current })
+  }, [query, view, paging, filters, sort, groupSort, page])
 
   const trashMutation = useMutation({
     mutationFn: (book: Book) => trashBook(book.id),
@@ -170,9 +238,7 @@ export default function AllBooks() {
     return () => document.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  useEffect(() => {
-    setPage(1)
-  }, [
+  const criteriaKey = [
     debouncedQuery,
     filters.author,
     filters.tag,
@@ -183,42 +249,55 @@ export default function AllBooks() {
     sort.key,
     sort.direction,
     view,
-  ])
+  ].join("\u0000")
+  const criteriaRef = useRef(criteriaKey)
+  useEffect(() => {
+    if (criteriaRef.current === criteriaKey) return
+    criteriaRef.current = criteriaKey
+    setPage(1)
+  }, [criteriaKey])
 
-  const booksQuery = useQuery({
-    queryKey: [
-      "books",
-      "page",
-      page,
-      pageSize,
-      debouncedQuery,
-      filters.author,
-      filters.tag,
-      filters.series,
-      filters.language,
-      String(filters.rating),
-      filters.incomplete,
-      sort.key,
-      sort.direction,
-    ],
-    queryFn: () =>
-      fetchBookPage({
-        page,
+  const pageNumbers = useMemo(() => {
+    if (isGroup) return []
+    if (paging === "paged") return [page]
+    return Array.from({ length: page }, (_, index) => index + 1)
+  }, [isGroup, paging, page])
+
+  const pageQueries = useQueries({
+    queries: pageNumbers.map((pageNumber) => ({
+      queryKey: [
+        "books",
+        "page",
+        pageNumber,
         pageSize,
-        query: debouncedQuery,
-        author: filters.author === ALL_FILTER ? undefined : filters.author,
-        tag: filters.tag === ALL_FILTER ? undefined : filters.tag,
-        series: filters.series === ALL_FILTER ? undefined : filters.series,
-        language: filters.language === ALL_FILTER ? undefined : filters.language,
-        incomplete: filters.incomplete,
-        rating: filters.rating === "all" ? undefined : String(filters.rating),
-        sortKey: sort.key,
-        sortDirection: sort.direction,
-      }),
-    placeholderData: keepPreviousData,
+        debouncedQuery,
+        filters.author,
+        filters.tag,
+        filters.series,
+        filters.language,
+        String(filters.rating),
+        filters.incomplete,
+        sort.key,
+        sort.direction,
+      ],
+      queryFn: () =>
+        fetchBookPage({
+          page: pageNumber,
+          pageSize,
+          query: debouncedQuery,
+          author: filters.author === ALL_FILTER ? undefined : filters.author,
+          tag: filters.tag === ALL_FILTER ? undefined : filters.tag,
+          series: filters.series === ALL_FILTER ? undefined : filters.series,
+          language: filters.language === ALL_FILTER ? undefined : filters.language,
+          incomplete: filters.incomplete,
+          rating: filters.rating === "all" ? undefined : String(filters.rating),
+          sortKey: sort.key,
+          sortDirection: sort.direction,
+        }),
+      placeholderData: keepPreviousData,
+    })),
   })
 
-  const isGroup = view === "group"
   const allBooksQuery = useQuery({
     queryKey: ["books", "group"],
     queryFn: fetchBooks,
@@ -226,9 +305,11 @@ export default function AllBooks() {
     placeholderData: keepPreviousData,
   })
 
-  const books = booksQuery.data?.books ?? []
-  const total = booksQuery.data?.total ?? 0
-  const filteredCount = booksQuery.data?.filtered ?? 0
+  const books = pageQueries.flatMap((query) => query.data?.books ?? [])
+  const firstPageData = pageQueries[0]?.data
+  const facetsData = [...pageQueries].reverse().find((query) => query.data)?.data
+  const total = firstPageData?.total ?? 0
+  const filteredCount = firstPageData?.filtered ?? 0
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize))
   const groupBooks = useMemo(() => {
     if (!isGroup) return []
@@ -241,46 +322,64 @@ export default function AllBooks() {
       ),
     [groupBooks, groupSort, filters.rating],
   )
-  const activeTotal = isGroup ? (allBooksQuery.data?.length ?? total) : total
+  const activeTotal = isGroup ? (allBooksQuery.data?.length ?? 0) : total
   const activeFiltered = isGroup
     ? groups.reduce((sum, group) => sum + group.count, 0)
     : filteredCount
-  const activeQuery = isGroup ? allBooksQuery : booksQuery
+  const activeError = isGroup
+    ? allBooksQuery.error
+    : (pageQueries.find((query) => query.isError)?.error ?? null)
+  const activeIsError = isGroup
+    ? allBooksQuery.isError
+    : pageQueries.some((query) => query.isError)
+  const activeIsPending = isGroup
+    ? allBooksQuery.isPending
+    : pageNumbers.length === 0 || pageQueries.every((query) => query.isPending)
+  const activeIsFetching = isGroup
+    ? allBooksQuery.isFetching
+    : pageQueries.some((query) => query.isFetching)
+  const activeIsPlaceholderData = isGroup
+    ? allBooksQuery.isPlaceholderData
+    : pageQueries.some((query) => query.isPlaceholderData)
+  const refetchActive = () => {
+    if (isGroup) void allBooksQuery.refetch()
+    else void Promise.all(pageQueries.map((query) => query.refetch()))
+  }
   const authors = useMemo<BookOption[]>(
     () =>
-      (booksQuery.data?.authors ?? []).map((author) => ({
+      (facetsData?.authors ?? []).map((author) => ({
         value: author.name,
         label: author.name || "未知作者",
         count: author.count,
       })),
-    [booksQuery.data?.authors],
+    [facetsData?.authors],
   )
   const tags = useMemo<BookOption[]>(
     () =>
-      (booksQuery.data?.tags ?? []).map((tag) => ({
+      (facetsData?.tags ?? []).map((tag) => ({
         value: tag.name,
         label: tag.name,
         count: tag.count,
       })),
-    [booksQuery.data?.tags],
+    [facetsData?.tags],
   )
   const series = useMemo<BookOption[]>(
     () =>
-      (booksQuery.data?.series ?? []).map((item) => ({
+      (facetsData?.series ?? []).map((item) => ({
         value: item.name,
         label: item.name,
         count: item.count,
       })),
-    [booksQuery.data?.series],
+    [facetsData?.series],
   )
   const languages = useMemo<BookOption[]>(
     () =>
-      (booksQuery.data?.languages ?? []).map((item) => ({
+      (facetsData?.languages ?? []).map((item) => ({
         value: item.name || "unset",
         label: item.name ? languageLabel(item.name) : "未设置",
         count: item.count,
       })),
-    [booksQuery.data?.languages],
+    [facetsData?.languages],
   )
   const filtersActive = isGroup
     ? filters.rating !== "all" || query.trim() !== ""
@@ -295,9 +394,32 @@ export default function AllBooks() {
         filters.rating !== "all",
       ].filter(Boolean).length
 
+  const pageDataReady = isGroup
+    ? !allBooksQuery.isPending
+    : pageQueries.some((query) => query.data !== undefined)
   useEffect(() => {
+    if (isGroup || !pageDataReady) return
     if (page > pageCount) setPage(pageCount)
-  }, [page, pageCount])
+  }, [page, pageCount, pageDataReady, isGroup])
+
+  // Restore the saved scroll position once the saved page(s) have rendered.
+  useEffect(() => {
+    if (restoredRef.current) return
+    if (isGroup) {
+      if (allBooksQuery.isPending) return
+    } else {
+      if (pageNumbers.length === 0) return
+      if (pageQueries.some((query) => query.isPending)) return
+      if (pageQueries.some((query) => query.isError)) return
+    }
+    const target = initial.scrollY
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo(0, target)
+      scrollYRef.current = target
+      restoredRef.current = true
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [isGroup, allBooksQuery.isPending, pageNumbers, pageQueries, initial.scrollY])
 
   const sortValue = `${sort.key}:${sort.direction}`
   const sortOptions = useMemo(() => {
@@ -371,6 +493,11 @@ export default function AllBooks() {
     setPage(next)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
+
+  const loadMore = useCallback(() => {
+    if (isGroup || paging !== "infinite") return
+    setPage((current) => (current < pageCount ? current + 1 : current))
+  }, [isGroup, paging, pageCount])
 
   return (
     <div className="space-y-5">
@@ -592,20 +719,20 @@ export default function AllBooks() {
         </div>
       </div>
 
-      {activeQuery.isError ? (
+      {activeIsError ? (
         <div className="rounded-2xl border border-ink/15 bg-paper-deep/60 px-6 py-16 text-center">
           <p className="text-sm text-ink-soft">
-            {activeQuery.error instanceof ApiError ? activeQuery.error.message : "书库加载失败"}
+            {activeError instanceof ApiError ? activeError.message : "书库加载失败"}
           </p>
           <button
             type="button"
-            onClick={() => void activeQuery.refetch()}
+            onClick={() => refetchActive()}
             className="mt-4 rounded-full border border-ink/20 px-4 py-1.5 text-sm transition hover:bg-ink/5"
           >
             重试
           </button>
         </div>
-      ) : activeQuery.isPending ? (
+      ) : activeIsPending ? (
         isGroup ? (
           <GroupSkeleton />
         ) : view === "list" ? (
@@ -634,9 +761,9 @@ export default function AllBooks() {
         />
       ) : (
         <div
-          aria-busy={activeQuery.isFetching}
+          aria-busy={activeIsFetching}
           className={`transition-opacity duration-200 ${
-            activeQuery.isPlaceholderData ? "pointer-events-none opacity-55" : "opacity-100"
+            activeIsPlaceholderData ? "pointer-events-none opacity-55" : "opacity-100"
           }`}
         >
           {isGroup ? (
@@ -668,13 +795,21 @@ export default function AllBooks() {
         </div>
       )}
 
-      {!isGroup && filteredCount > pageSize && (
+      {!isGroup && paging === "paged" && filteredCount > pageSize && (
         <Pagination
           page={page}
           pageCount={pageCount}
           filtered={filteredCount}
-          loading={booksQuery.isFetching}
+          loading={activeIsFetching}
           onChange={changePage}
+        />
+      )}
+
+      {!isGroup && paging === "infinite" && page < pageCount && (
+        <InfiniteScrollFooter
+          loading={pageQueries.some((query) => query.isPending)}
+          hasMore={page < pageCount}
+          onLoadMore={loadMore}
         />
       )}
 
@@ -797,6 +932,44 @@ export default function AllBooks() {
           onClose={() => setEditingBook(null)}
         />
       )}
+    </div>
+  )
+}
+
+function InfiniteScrollFooter({
+  loading,
+  hasMore,
+  onLoadMore,
+}: {
+  loading: boolean
+  hasMore: boolean
+  onLoadMore: () => void
+}) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!hasMore || loading) return
+    const node = ref.current
+    if (!node || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onLoadMore()
+      },
+      { rootMargin: "300px 0px" },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [hasMore, loading, onLoadMore])
+  if (!hasMore) return null
+  return (
+    <div ref={ref} className="flex justify-center py-4">
+      <button
+        type="button"
+        onClick={onLoadMore}
+        disabled={loading}
+        className="rounded-full border border-ink/15 px-4 py-1.5 text-sm text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:cursor-wait disabled:opacity-60"
+      >
+        {loading ? "正在加载…" : "加载更多"}
+      </button>
     </div>
   )
 }

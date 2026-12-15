@@ -3,6 +3,7 @@ export const ALL_BOOKS_VIEW_KEY = "paper-pavilion:all-books-view"
 export const LIBRARY_COLS_KEY = "paper-pavilion:library-cols"
 export const GROUP_KIND_KEY = "paper-pavilion:group-kind"
 export const GROUP_CARD_COLS_KEY = "paper-pavilion:group-card-cols"
+export const LIBRARY_PAGING_KEY = "paper-pavilion:library-paging"
 
 export type ThumbCols = 6 | 8 | 10
 export const THUMB_COL_OPTIONS: readonly ThumbCols[] = [6, 8, 10]
@@ -14,12 +15,14 @@ export const GROUP_CARD_COL_OPTIONS: readonly GroupCardCols[] = [2, 3]
 export const DEFAULT_GROUP_CARD_COLS: GroupCardCols = 3
 
 export type AllBooksView = "grid" | "group" | "list"
+export type LibraryPaging = "infinite" | "paged"
 export type GroupKind = "author" | "series"
 
 export function parseGroupKind(raw: string | null | undefined): GroupKind {
   return raw === "series" ? "series" : "author"
 }
 export const DEFAULT_ALL_BOOKS_VIEW: AllBooksView = "grid"
+export const DEFAULT_LIBRARY_PAGING: LibraryPaging = "infinite"
 
 export function parseThumbCols(raw: string | null | undefined): ThumbCols {
   const value = Number(raw)
@@ -38,6 +41,10 @@ export function parseGroupCardCols(raw: string | null | undefined): GroupCardCol
 
 export function parseAllBooksView(raw: string | null | undefined): AllBooksView {
   return raw === "list" || raw === "group" ? raw : DEFAULT_ALL_BOOKS_VIEW
+}
+
+export function parseLibraryPaging(raw: string | null | undefined): LibraryPaging {
+  return raw === "paged" ? "paged" : DEFAULT_LIBRARY_PAGING
 }
 
 export function readThumbCols(): ThumbCols {
@@ -116,6 +123,22 @@ export function readGroupKind(): GroupKind {
 export function saveGroupKind(kind: GroupKind) {
   try {
     window.localStorage.setItem(GROUP_KIND_KEY, kind)
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
+
+export function readLibraryPaging(): LibraryPaging {
+  try {
+    return parseLibraryPaging(window.localStorage.getItem(LIBRARY_PAGING_KEY))
+  } catch {
+    return DEFAULT_LIBRARY_PAGING
+  }
+}
+
+export function saveLibraryPaging(paging: LibraryPaging) {
+  try {
+    window.localStorage.setItem(LIBRARY_PAGING_KEY, paging)
   } catch {
     // Persisting is best-effort; the current selection still applies.
   }
