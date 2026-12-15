@@ -17,6 +17,7 @@ import {
   type PagesWriteResult,
 } from "../api/client"
 import BookMetadataDialog from "../components/BookMetadataDialog"
+import ListPagingFooter, { useListPaging } from "../components/ListPagingFooter"
 import { ConfirmDialog, TextFieldDialog } from "../components/Dialog"
 import {
   THUMB_COL_OPTIONS,
@@ -106,7 +107,6 @@ export default function BookDetail() {
     mutationFn: () => trashBook(bookId),
   })
 
-  const [thumbPage, setThumbPage] = useState(0)
   const [thumbCols, setThumbCols] = useState<ThumbCols>(readThumbCols)
   const [editing, setEditing] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -123,12 +123,8 @@ export default function BookDetail() {
   const pages = pagesQuery.data ?? []
   const progress = progressQuery.data
   const currentPage = progress?.page ?? 0
-  const chunkCount = Math.max(1, Math.ceil(pages.length / THUMBS_PER_PAGE))
-  const safeThumbPage = Math.min(thumbPage, chunkCount - 1)
-  const visiblePages = pages.slice(
-    safeThumbPage * THUMBS_PER_PAGE,
-    (safeThumbPage + 1) * THUMBS_PER_PAGE,
-  )
+  const thumbPaging = useListPaging(pages.length, THUMBS_PER_PAGE)
+  const visiblePages = pages.slice(thumbPaging.start, thumbPaging.end)
 
   const rate = async (value: number) => {
     if (!book) return
@@ -206,7 +202,7 @@ export default function BookDetail() {
   const title = book.title || book.filename
 
   const goToThumbPage = (next: number) => {
-    setThumbPage(Math.max(0, Math.min(chunkCount - 1, next)))
+    thumbPaging.setPage(next)
     window.setTimeout(() => gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0)
   }
 
@@ -388,30 +384,15 @@ export default function BookDetail() {
               ))}
             </div>
 
-            {chunkCount > 1 && (
-              <div className="mt-5 flex items-center justify-center gap-3 text-sm">
-                <button
-                  type="button"
-                  onClick={() => goToThumbPage(safeThumbPage - 1)}
-                  disabled={safeThumbPage === 0}
-                  className="rounded-full border border-ink/15 px-4 py-1.5 transition hover:bg-ink/5 disabled:cursor-default disabled:opacity-35"
-                >
-                  上一组
-                </button>
-                <span className="tabular-nums text-ink-soft">
-                  {safeThumbPage * THUMBS_PER_PAGE + 1}–
-                  {Math.min(pages.length, (safeThumbPage + 1) * THUMBS_PER_PAGE)} / {pages.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => goToThumbPage(safeThumbPage + 1)}
-                  disabled={safeThumbPage >= chunkCount - 1}
-                  className="rounded-full border border-ink/15 px-4 py-1.5 transition hover:bg-ink/5 disabled:cursor-default disabled:opacity-35"
-                >
-                  下一组
-                </button>
-              </div>
-            )}
+            <ListPagingFooter
+              paging={thumbPaging.paging}
+              page={thumbPaging.page}
+              pageCount={thumbPaging.pageCount}
+              hasMore={thumbPaging.hasMore}
+              onLoadMore={thumbPaging.loadMore}
+              onPageChange={goToThumbPage}
+              rangeLabel={`${thumbPaging.start + 1}–${thumbPaging.end} / ${pages.length}`}
+            />
           </>
         )}
       </section>

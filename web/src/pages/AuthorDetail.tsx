@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { ApiError, fetchAuthor, trashBook, type Book } from "../api/client"
 import BookCard from "../components/BookCard"
+import ListPagingFooter, { useListPaging } from "../components/ListPagingFooter"
 import BookContextMenu from "../components/BookContextMenu"
 import AuthorMetadataDialog from "../components/AuthorMetadataDialog"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { Dialog } from "../components/Dialog"
+
+const BOOKS_PER_PAGE = 24
 
 export default function AuthorDetail() {
   const { name = "" } = useParams()
@@ -24,6 +27,9 @@ export default function AuthorDetail() {
     enabled: Boolean(name),
     retry: false,
   })
+
+  const bookPaging = useListPaging(authorQuery.data?.books.length ?? 0, BOOKS_PER_PAGE)
+  const worksRef = useRef<HTMLElement | null>(null)
 
   const trashMutation = useMutation({
     mutationFn: (book: Book) => trashBook(book.id),
@@ -73,6 +79,11 @@ export default function AuthorDetail() {
   }
 
   const author = authorQuery.data
+  const visibleBooks = author.books.slice(bookPaging.start, bookPaging.end)
+  const goToBookPage = (next: number) => {
+    bookPaging.setPage(next)
+    window.setTimeout(() => worksRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0)
+  }
   return (
     <div className="space-y-9">
       <header className="border-b border-ink/15 pb-6 sm:pb-8">
@@ -124,14 +135,25 @@ export default function AuthorDetail() {
         )}
       </header>
 
-      <section>
+      <section ref={worksRef} className="scroll-mt-20">
         <h2 className="mb-4 font-serif text-xl font-semibold">全部作品</h2>
         {author.books.length > 0 ? (
-          <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {author.books.map((book) => (
-              <BookCard key={book.id} book={book} onMenu={openBookMenu} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-[18px] sm:grid-cols-3 sm:gap-x-[22px] sm:gap-y-[30px] md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {visibleBooks.map((book) => (
+                <BookCard key={book.id} book={book} onMenu={openBookMenu} />
+              ))}
+            </div>
+            <ListPagingFooter
+              paging={bookPaging.paging}
+              page={bookPaging.page}
+              pageCount={bookPaging.pageCount}
+              hasMore={bookPaging.hasMore}
+              onLoadMore={bookPaging.loadMore}
+              onPageChange={goToBookPage}
+              rangeLabel={`第 ${bookPaging.page} / ${bookPaging.pageCount} 页 · 共 ${author.books.length} 部`}
+            />
+          </>
         ) : (
           <p className="rounded-xl border border-ink/15 bg-paper-deep/40 px-5 py-10 text-center text-sm text-ink-soft">
             暂无作品

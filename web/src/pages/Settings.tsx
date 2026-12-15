@@ -41,8 +41,8 @@ const LIBRARY_PAGING_OPTIONS: {
   label: string
   hint: string
 }[] = [
-  { value: "infinite", label: "无限下滚", hint: "滚动到列表底部时自动加载下一页" },
-  { value: "paged", label: "翻页切换", hint: "使用列表底部的页码按钮翻页" },
+  { value: "infinite", label: "无限下滚", hint: "书库、页面缩略图与作者作品滚动到底部时自动加载下一页" },
+  { value: "paged", label: "翻页切换", hint: "使用书库、页面缩略图与作者作品底部的翻页按钮" },
 ]
 
 export default function Settings() {
@@ -250,12 +250,12 @@ export default function Settings() {
             书库浏览
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
-            选择漫画列表的翻页方式，默认无限下滚；返回书库时会恢复上次的页码和滚动位置。
+            选择书库、页面缩略图与作者作品的翻页方式，默认无限下滚；返回书库时会恢复上次的页码和滚动位置。
           </p>
         </div>
         <div
           role="radiogroup"
-          aria-label="书库翻页方式"
+          aria-label="列表翻页方式"
           className="mt-4 grid gap-2 sm:grid-cols-2"
         >
           {LIBRARY_PAGING_OPTIONS.map((option) => {
