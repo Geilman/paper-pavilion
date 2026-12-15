@@ -70,7 +70,7 @@ function AuthorGroupCard({
           to={authorPath(group.name)}
           state={{ from }}
           onClick={(event) => event.stopPropagation()}
-          className="min-w-0 flex-1 truncate font-display text-[22.5px] text-ink transition hover:text-seal hover:underline"
+          className="min-w-0 flex-1 truncate text-[22.5px] text-ink transition hover:text-seal hover:underline"
           title={`查看 ${formatAuthorName(group.name)} 的作者页`}
         >
           {formatAuthorName(group.name)}
