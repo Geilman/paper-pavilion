@@ -18,3 +18,9 @@ web/dist/
 *.pfx
 *.tar
 *.tar.gz
+# local deployment details and private notes
+*.local
+*.local.*
+/private/
+/notes/
+/deploy/
