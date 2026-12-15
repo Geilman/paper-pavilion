@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"sort"
@@ -146,16 +147,33 @@ type authorDetailDTO struct {
 	Books        []bookDTO `json:"books"`
 }
 
+var (
+	errAuthorNameRequired = errors.New("author name required")
+	errAuthorNotFound     = errors.New("author not found")
+)
+
 func (d Deps) getAuthor(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimSpace(chi.URLParam(r, "name"))
-	if name == "" {
+	detail, err := d.loadAuthorDetail(r.Context(), chi.URLParam(r, "name"))
+	switch {
+	case errors.Is(err, errAuthorNameRequired):
 		writeError(w, http.StatusBadRequest, "bad_request", "作者名称不能为空")
-		return
-	}
-	books, err := d.Store.ListBooks(r.Context(), store.BookFilter{})
-	if err != nil {
+	case errors.Is(err, errAuthorNotFound):
+		writeError(w, http.StatusNotFound, "author_not_found", "作者不存在")
+	case err != nil:
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
-		return
+	default:
+		writeJSON(w, http.StatusOK, detail)
+	}
+}
+
+func (d Deps) loadAuthorDetail(ctx context.Context, name string) (authorDetailDTO, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return authorDetailDTO{}, errAuthorNameRequired
+	}
+	books, err := d.Store.ListBooks(ctx, store.BookFilter{})
+	if err != nil {
+		return authorDetailDTO{}, err
 	}
 	snapshot := d.Library.Snapshot()
 	canonical := snapshot.CanonicalAuthor(name)
@@ -169,8 +187,7 @@ func (d Deps) getAuthor(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(out) == 0 {
 		if _, exists := snapshot.Authors[canonical]; !exists {
-			writeError(w, http.StatusNotFound, "author_not_found", "作者不存在")
-			return
+			return authorDetailDTO{}, errAuthorNotFound
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -183,12 +200,12 @@ func (d Deps) getAuthor(w http.ResponseWriter, r *http.Request) {
 	if aliases == nil {
 		aliases = []string{}
 	}
-	writeJSON(w, http.StatusOK, authorDetailDTO{
+	return authorDetailDTO{
 		Name:         canonical,
 		EnglishName:  info.EnglishName,
 		JapaneseName: info.JapaneseName,
 		Aliases:      aliases,
 		Count:        len(out),
 		Books:        out,
-	})
+	}, nil
 }

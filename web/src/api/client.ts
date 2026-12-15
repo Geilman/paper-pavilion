@@ -272,6 +272,23 @@ export async function fetchAuthor(name: string): Promise<AuthorProfile> {
   return request<AuthorProfile>(`/authors/${encodeURIComponent(name)}`)
 }
 
+export type AuthorProfilePatch = {
+  englishName: string
+  japaneseName: string
+  aliases: string[]
+}
+
+export async function updateAuthor(
+  name: string,
+  patch: AuthorProfilePatch,
+): Promise<AuthorProfile> {
+  return request<AuthorProfile>(`/authors/${encodeURIComponent(name)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  })
+}
+
 export type BatchBookPatch = {
   ids: number[]
   set?: {

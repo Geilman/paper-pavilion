@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import { ApiError, fetchAuthor, trashBook, type Book } from "../api/client"
 import BookCard from "../components/BookCard"
 import BookContextMenu from "../components/BookContextMenu"
+import AuthorMetadataDialog from "../components/AuthorMetadataDialog"
 import BookMetadataDialog from "../components/BookMetadataDialog"
 import { Dialog } from "../components/Dialog"
 
@@ -16,6 +17,7 @@ export default function AuthorDetail() {
   const [deletingBook, setDeletingBook] = useState<Book | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [editingAuthor, setEditingAuthor] = useState(false)
   const authorQuery = useQuery({
     queryKey: ["author", name],
     queryFn: () => fetchAuthor(name),
@@ -74,10 +76,21 @@ export default function AuthorDetail() {
   return (
     <div className="space-y-9">
       <header className="border-b border-ink/15 pb-6 sm:pb-8">
-        <p className="text-xs uppercase tracking-[0.24em] text-ink-soft/70">作者</p>
-        <h1 className="mt-2 break-words font-serif text-3xl font-semibold leading-tight sm:text-4xl">
-          {author.name}
-        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs uppercase tracking-[0.24em] text-ink-soft/70">作者</p>
+            <h1 className="mt-2 break-words font-serif text-3xl font-semibold leading-tight sm:text-4xl">
+              {author.name}
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditingAuthor(true)}
+            className="shrink-0 rounded-full bg-seal px-4 py-2 text-sm font-medium text-[#0e0e10] transition hover:opacity-90"
+          >
+            编辑信息
+          </button>
+        </div>
         <dl className="mt-5 grid gap-x-10 gap-y-2 text-sm sm:grid-cols-3">
           <div className="flex min-w-0 items-baseline gap-3">
             <dt className="shrink-0 text-ink-soft">英文名</dt>
@@ -201,6 +214,14 @@ export default function AuthorDetail() {
             </p>
           )}
         </Dialog>
+      )}
+
+      {editingAuthor && (
+        <AuthorMetadataDialog
+          key={author.name}
+          author={author}
+          onClose={() => setEditingAuthor(false)}
+        />
       )}
 
       {editingBook && (

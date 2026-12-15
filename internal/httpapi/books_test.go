@@ -590,3 +590,55 @@ func TestLibraryStatsCountsVisibleBooks(t *testing.T) {
 		t.Fatalf("total = %d, want 1", body.Total)
 	}
 }
+
+func TestUpdateAuthorMetadata(t *testing.T) {
+	d := newTestDeps(t, `
+version: 2
+books:
+  "A.zip": {author: Alice}
+`)
+	insertBook(t, d.Store, "A.zip", "Alpha", "解析", 1)
+	h := New(d)
+
+	rec := doJSON(t, h, http.MethodPut, "/api/authors/Alice", `{"englishName":" Alice Liddell ","japaneseName":"アリス","aliases":["alice-alias","alice-alias","","Alice"]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Name         string   `json:"name"`
+		EnglishName  string   `json:"englishName"`
+		JapaneseName string   `json:"japaneseName"`
+		Aliases      []string `json:"aliases"`
+		Count        int      `json:"count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Name != "Alice" || body.EnglishName != "Alice Liddell" || body.JapaneseName != "アリス" || body.Count != 1 {
+		t.Fatalf("updated author = %+v", body)
+	}
+	if len(body.Aliases) != 1 || body.Aliases[0] != "alice-alias" {
+		t.Fatalf("aliases = %+v", body.Aliases)
+	}
+	aliasRec := doRequest(t, h, http.MethodGet, "/api/authors/alice-alias")
+	if aliasRec.Code != http.StatusOK {
+		t.Fatalf("alias lookup status = %d", aliasRec.Code)
+	}
+	snapshot := d.Library.Snapshot()
+	if snapshot.Authors["Alice"].EnglishName != "Alice Liddell" {
+		t.Fatalf("library authors = %+v", snapshot.Authors)
+	}
+
+	// Clearing every field removes the author entry; the derived author still loads.
+	rec = doJSON(t, h, http.MethodPut, "/api/authors/Alice", `{"englishName":"","japaneseName":"","aliases":[]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("clear status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	if _, exists := d.Library.Snapshot().Authors["Alice"]; exists {
+		t.Fatalf("expected author entry removed, got %+v", d.Library.Snapshot().Authors)
+	}
+	rec = doJSON(t, h, http.MethodPut, "/api/authors/Nobody", `{"englishName":"Nobody"}`)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown author update status = %d, want 404", rec.Code)
+	}
+}

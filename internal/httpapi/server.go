@@ -91,6 +91,7 @@ func New(d Deps) http.Handler {
 			api.Put("/books/{id}/direction", d.setDirection)
 			api.Get("/authors", d.listAuthors)
 			api.Get("/authors/{name}", d.getAuthor)
+			api.Put("/authors/{name}", d.updateAuthor)
 			api.Get("/history", d.listHistory)
 			api.Get("/continue", d.listContinue)
 			api.Get("/trash", d.listTrash)

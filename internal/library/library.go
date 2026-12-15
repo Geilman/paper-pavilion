@@ -229,6 +229,46 @@ func (l *Library) SetBook(filename string, meta BookMeta) error {
 	return l.writeLocked()
 }
 
+// UpdateAuthor replaces one author's metadata and atomically writes the file.
+// Aliases are trimmed, de-duplicated and never contain the canonical name.
+// Removing every field deletes the author entry so default resolution applies.
+func (l *Library) UpdateAuthor(name string, info AuthorInfo) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return errors.New("作者名称不能为空")
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.loadLocked(); err != nil {
+		return err
+	}
+	canonical := l.data.CanonicalAuthor(name)
+	if l.data.Authors == nil {
+		l.data.Authors = make(map[string]AuthorInfo)
+	}
+	previous := l.data.Authors[canonical]
+	info.EnglishName = strings.TrimSpace(info.EnglishName)
+	info.JapaneseName = strings.TrimSpace(info.JapaneseName)
+	seen := make(map[string]bool, len(info.Aliases))
+	aliases := make([]string, 0, len(info.Aliases))
+	for _, alias := range info.Aliases {
+		alias = strings.TrimSpace(alias)
+		if alias == "" || alias == canonical || seen[alias] {
+			continue
+		}
+		seen[alias] = true
+		aliases = append(aliases, alias)
+	}
+	info.Aliases = aliases
+	info.Extra = previous.Extra
+	if info.EnglishName == "" && info.JapaneseName == "" && len(info.Aliases) == 0 {
+		delete(l.data.Authors, canonical)
+	} else {
+		l.data.Authors[canonical] = info
+	}
+	return l.writeLocked()
+}
+
 // RemoveBook deletes one book's metadata entry.
 func (l *Library) RemoveBook(filename string) (BookMeta, bool, error) {
 	l.mu.Lock()
