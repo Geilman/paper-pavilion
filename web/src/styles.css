@@ -82,3 +82,17 @@
     appearance: none;
   }
 }
+
+/* Cover typography follows card width so dense 8/10-column grids stay proportional. */
+.book-card {
+  container-type: inline-size;
+}
+
+.book-card-title {
+  font-size: min(18px, 9.78cqw);
+  line-height: 1.375;
+}
+
+.book-card-rating {
+  font-size: min(12px, 6.52cqw);
+}

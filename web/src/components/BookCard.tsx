@@ -21,7 +21,7 @@ function CardRating({ rating }: { rating: number }) {
   if (value === 0) return null
   return (
     <span
-      className="whitespace-nowrap text-[12px] tracking-[0.06em] text-[#D4882A] dark:text-[#E0A458]"
+      className="book-card-rating whitespace-nowrap tracking-[0.06em] text-[#D4882A] dark:text-[#E0A458]"
       aria-label={`评分 ${value} 星`}
       title={`评分 ${value} 星`}
     >
@@ -45,7 +45,7 @@ export default function BookCard({
     <Link
       to={`/books/${book.id}`}
       state={{ from: `${location.pathname}${location.search}` }}
-      className="group block min-w-0 outline-none"
+      className="book-card group block min-w-0 outline-none"
       aria-label={`查看 ${label}`}
       onContextMenu={(event) => {
         if (!onMenu) return
@@ -87,7 +87,7 @@ export default function BookCard({
       </div>
 
       <h3
-        className="mt-2.5 line-clamp-2 text-[18px] font-medium leading-snug text-ink"
+        className="book-card-title mt-2.5 line-clamp-2 font-medium text-ink"
         title={book.title}
       >
         {book.title || "未命名"}
