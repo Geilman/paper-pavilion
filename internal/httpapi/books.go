@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -152,8 +153,25 @@ var (
 	errAuthorNotFound     = errors.New("author not found")
 )
 
+// authorNameParam returns the decoded {name} path parameter. chi reads
+// r.URL.RawPath when it is set, so names containing characters such as
+// parentheses can arrive percent-encoded even in r.URL.Path; unescape them
+// before looking up the author.
+func authorNameParam(r *http.Request) (string, error) {
+	name, err := url.PathUnescape(chi.URLParam(r, "name"))
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(name), nil
+}
+
 func (d Deps) getAuthor(w http.ResponseWriter, r *http.Request) {
-	detail, err := d.loadAuthorDetail(r.Context(), chi.URLParam(r, "name"))
+	name, err := authorNameParam(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "作者名称无效")
+		return
+	}
+	detail, err := d.loadAuthorDetail(r.Context(), name)
 	switch {
 	case errors.Is(err, errAuthorNameRequired):
 		writeError(w, http.StatusBadRequest, "bad_request", "作者名称不能为空")

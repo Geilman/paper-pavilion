@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-
-	"github.com/go-chi/chi/v5"
 )
 
 type authorPatch struct {
@@ -16,7 +14,11 @@ type authorPatch struct {
 }
 
 func (d Deps) updateAuthor(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimSpace(chi.URLParam(r, "name"))
+	name, err := authorNameParam(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "作者名称无效")
+		return
+	}
 	if name == "" {
 		writeError(w, http.StatusBadRequest, "bad_request", "作者名称不能为空")
 		return

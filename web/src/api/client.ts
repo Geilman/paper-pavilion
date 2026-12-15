@@ -1,3 +1,4 @@
+import { encodeAuthorName } from "../lib/authors"
 import { apiBase } from "../lib/base"
 
 export type ReadingDirection = "rtl" | "ltr"
@@ -269,7 +270,7 @@ export type AuthorProfile = {
 }
 
 export async function fetchAuthor(name: string): Promise<AuthorProfile> {
-  return request<AuthorProfile>(`/authors/${encodeURIComponent(name)}`)
+  return request<AuthorProfile>(`/authors/${encodeAuthorName(name)}`)
 }
 
 export type AuthorProfilePatch = {
@@ -282,7 +283,7 @@ export async function updateAuthor(
   name: string,
   patch: AuthorProfilePatch,
 ): Promise<AuthorProfile> {
-  return request<AuthorProfile>(`/authors/${encodeURIComponent(name)}`, {
+  return request<AuthorProfile>(`/authors/${encodeAuthorName(name)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),

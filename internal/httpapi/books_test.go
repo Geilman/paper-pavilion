@@ -642,3 +642,40 @@ books:
 		t.Fatalf("unknown author update status = %d, want 404", rec.Code)
 	}
 }
+
+func TestAuthorNameWithParentheses(t *testing.T) {
+	const author = "真珠貝 (Takeda Hiromitsu)"
+	d := newTestDeps(t, `
+version: 2
+books:
+  "A.zip": {author: "真珠貝 (Takeda Hiromitsu)"}
+`)
+	insertBook(t, d.Store, "A.zip", "Alpha", "解析", 1)
+	h := New(d)
+
+	// encodeURIComponent leaves parentheses unescaped. Go then sets URL.RawPath,
+	// which chi routes on verbatim.
+	path := "/api/authors/%E7%9C%9F%E7%8F%A0%E8%B2%9D%20(Takeda%20Hiromitsu)"
+	rec := doRequest(t, h, http.MethodGet, path)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get parenthesized author status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Name  string     `json:"name"`
+		Count int        `json:"count"`
+		Books []bookJSON `json:"books"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Name != author || body.Count != 1 || len(body.Books) != 1 {
+		t.Fatalf("author = %+v", body)
+	}
+	rec = doJSON(t, h, http.MethodPut, path, `{"englishName":"Takeda Hiromitsu"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update parenthesized author status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	if got := d.Library.Snapshot().Authors[author].EnglishName; got != "Takeda Hiromitsu" {
+		t.Fatalf("english name = %q", got)
+	}
+}
