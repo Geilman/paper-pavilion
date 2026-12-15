@@ -21,7 +21,7 @@ function CardRating({ rating }: { rating: number }) {
   if (value === 0) return null
   return (
     <span
-      className="whitespace-nowrap text-[13.5px] tracking-[0.06em] text-[#D4882A] dark:text-[#E0A458]"
+      className="whitespace-nowrap text-[12px] tracking-[0.06em] text-[#D4882A] dark:text-[#E0A458]"
       aria-label={`评分 ${value} 星`}
       title={`评分 ${value} 星`}
     >
