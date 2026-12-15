@@ -2,7 +2,7 @@ import { useState } from "react"
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
-import { fetchAuthor, fetchBook, fetchLibraryStats } from "../api/client"
+import { fetchAuthor, fetchAuthors, fetchBook, fetchLibraryStats } from "../api/client"
 import {
   readAllBooksView,
   saveAllBooksView,
@@ -28,6 +28,11 @@ export default function Layout() {
     queryFn: fetchLibraryStats,
   })
   const isHome = location.pathname === "/"
+  const authorsQuery = useQuery({
+    queryKey: ["authors"],
+    queryFn: fetchAuthors,
+    enabled: isHome && view === "group",
+  })
   const detailMatch = location.pathname.match(/^\/books\/(\d+)\/?$/)
   const isBookDetail = detailMatch !== null
   const detailBookId = detailMatch ? Number(detailMatch[1]) : 0
@@ -135,11 +140,17 @@ export default function Layout() {
               </Link>
               <span className="h-3.5 w-px shrink-0 bg-ink/15" aria-hidden="true" />
               <span className="truncate text-[19.5px] tabular-nums text-ink-soft">
-                {statsQuery.isPending
-                  ? "正在读取书库…"
-                  : statsQuery.isError
-                    ? "书库读取失败"
-                    : `共 ${statsQuery.data ?? 0} 部漫画`}
+                {isHome && view === "group"
+                  ? authorsQuery.isPending
+                    ? "正在读取作者…"
+                    : authorsQuery.isError
+                      ? "作者读取失败"
+                      : `共 ${authorsQuery.data?.length ?? 0} 位作者`
+                  : statsQuery.isPending
+                    ? "正在读取书库…"
+                    : statsQuery.isError
+                      ? "书库读取失败"
+                      : `共 ${statsQuery.data ?? 0} 部漫画`}
               </span>
             </div>
           )}

@@ -18,7 +18,6 @@ export default function AuthorGroups({
   groupCols,
   onMenu,
 }: AuthorGroupsProps) {
-  const totalBooks = groups.reduce((sum, group) => sum + group.count, 0)
   const rows: AuthorGroup[][] = []
   for (let index = 0; index < groups.length; index += groupCols) {
     rows.push(groups.slice(index, index + groupCols))
@@ -26,12 +25,6 @@ export default function AuthorGroups({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 px-1.5 pb-3 text-[18px] text-ink-soft">
-        <span className="tabular-nums">
-          {groups.length} 位作者 · {totalBooks} 部作品
-        </span>
-      </div>
-
       <div className="space-y-4">
         {rows.map((row, rowIndex) => (
           <Fragment key={`author-row-${rowIndex}`}>
