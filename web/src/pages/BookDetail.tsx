@@ -38,6 +38,12 @@ const THUMB_GRID: Record<ThumbCols, string> = {
   10: "grid-cols-3 sm:grid-cols-10",
 }
 
+const THUMB_IMAGE_WIDTH: Record<ThumbCols, number> = {
+  6: 480,
+  8: 360,
+  10: 240,
+}
+
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : "保存失败，请稍后重试"
@@ -369,6 +375,7 @@ export default function BookDetail() {
                   bookId={bookId}
                   mtime={book.mtime}
                   page={item}
+                  imageWidth={THUMB_IMAGE_WIDTH[thumbCols]}
                   active={item.index === currentPage}
                   canDelete={pages.length > 1}
                   disabled={writePending}
@@ -506,6 +513,7 @@ function PageThumb({
   bookId,
   mtime,
   page,
+  imageWidth,
   active,
   canDelete,
   disabled,
@@ -515,6 +523,7 @@ function PageThumb({
   bookId: number
   mtime: number
   page: Page
+  imageWidth: number
   active: boolean
   canDelete: boolean
   disabled: boolean
@@ -560,7 +569,7 @@ function PageThumb({
       >
         <span className="block aspect-[182/257]">
           <img
-            src={pageImageUrl(bookId, page.index, 240, mtime)}
+            src={pageImageUrl(bookId, page.index, imageWidth, mtime)}
             alt={`第 ${page.index + 1} 页缩略图`}
             loading="lazy"
             className="h-full w-full object-contain"
