@@ -17,7 +17,7 @@ const VIEW_BUTTON_ACTIVE = "bg-white text-ink shadow-sm dark:bg-white/10"
 const VIEW_BUTTON_IDLE = "text-ink-soft hover:text-ink"
 
 const ICON_BUTTON =
-  "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/15 bg-paper-deep text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10"
+  "grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/15 bg-paper-deep text-ink-soft transition hover:border-ink/20 hover:bg-white hover:text-ink dark:hover:bg-white/10 sm:h-12 sm:w-12"
 
 export default function Layout() {
   const location = useLocation()
@@ -181,7 +181,7 @@ export default function Layout() {
             <Link to="/settings" className={ICON_BUTTON} aria-label="设置" title="设置">
               <svg
                 viewBox="0 0 24 24"
-                className="h-4 w-4"
+                className="h-[18px] w-[18px] sm:h-5 sm:w-5"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.7"
