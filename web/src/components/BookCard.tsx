@@ -86,15 +86,15 @@ export default function BookCard({
         </span>
       </div>
 
-      <div className="mt-2.5 flex min-h-[1.15em] items-center justify-center">
-        <CardRating rating={book.rating} />
-      </div>
       <h3
-        className="mt-1 line-clamp-2 min-h-[2.75em] text-[18px] font-medium leading-snug text-ink"
+        className="mt-2.5 line-clamp-2 text-[18px] font-medium leading-snug text-ink"
         title={book.title}
       >
         {book.title || "未命名"}
       </h3>
+      <div className="mt-1 flex items-center justify-center">
+        <CardRating rating={book.rating} />
+      </div>
     </Link>
   )
 }
