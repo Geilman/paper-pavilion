@@ -12,7 +12,7 @@ import { authorPath } from "../lib/authors"
 import {
   DEFAULT_GROUP_SORT,
   buildAuthorGroups,
-  buildSeriesGroups,
+  matchesAverageRating,
   type GroupSort,
   type GroupSortKey,
 } from "../lib/bookGroups"
@@ -24,20 +24,16 @@ import {
   parseGroupCardCols,
   parseLibraryCols,
   readGroupCardCols,
-  readGroupKind,
   readLibraryCols,
   saveGroupCardCols,
-  saveGroupKind,
   saveLibraryCols,
   type GroupCardCols,
-  type GroupKind,
   type ThumbCols,
 } from "../lib/prefs"
 import {
   ALL_FILTER,
   EMPTY_BOOK_FILTERS,
   DEFAULT_BOOK_SORT,
-  filterBooks,
   hasActiveFilters,
   matchesBookQuery,
   nextSort,
@@ -63,6 +59,16 @@ const RATING_FILTERS: { value: RatingFilter; label: string }[] = [
   { value: 3, label: "3 星以上" },
   { value: 2, label: "2 星以上" },
   { value: 1, label: "1 星以上" },
+]
+
+const GROUP_RATING_FILTERS: { value: RatingFilter; label: string }[] = [
+  { value: "all", label: "全部评分" },
+  { value: "unrated", label: "未评定" },
+  { value: 5, label: "均分 5 星" },
+  { value: 4, label: "均分 4 星以上" },
+  { value: 3, label: "均分 3 星以上" },
+  { value: 2, label: "均分 2 星以上" },
+  { value: 1, label: "均分 1 星以上" },
 ]
 
 const SORT_OPTIONS: { value: string; label: string }[] = [
@@ -103,7 +109,6 @@ export default function AllBooks() {
   const searchRef = useRef<HTMLInputElement | null>(null)
   const [sort, setSort] = useState<BookSort>(DEFAULT_BOOK_SORT)
   const [groupSort, setGroupSort] = useState<GroupSort>(DEFAULT_GROUP_SORT)
-  const [groupBy, setGroupBy] = useState<GroupKind>(readGroupKind)
   const [libraryCols, setLibraryCols] = useState<ThumbCols>(readLibraryCols)
   const [groupCols, setGroupCols] = useState<GroupCardCols>(readGroupCardCols)
   const [filters, setFilters] = useState<BookFilters>(EMPTY_BOOK_FILTERS)
@@ -228,19 +233,19 @@ export default function AllBooks() {
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize))
   const groupBooks = useMemo(() => {
     if (!isGroup) return []
-    return filterBooks(allBooksQuery.data ?? [], filters).filter((book) =>
-      matchesBookQuery(book, debouncedQuery),
-    )
-  }, [isGroup, allBooksQuery.data, filters, debouncedQuery])
+    return (allBooksQuery.data ?? []).filter((book) => matchesBookQuery(book, debouncedQuery))
+  }, [isGroup, allBooksQuery.data, debouncedQuery])
   const groups = useMemo(
     () =>
-      groupBy === "series"
-        ? buildSeriesGroups(groupBooks, groupSort)
-        : buildAuthorGroups(groupBooks, groupSort),
-    [groupBooks, groupSort, groupBy],
+      buildAuthorGroups(groupBooks, groupSort).filter((group) =>
+        matchesAverageRating(group.average, filters.rating),
+      ),
+    [groupBooks, groupSort, filters.rating],
   )
   const activeTotal = isGroup ? (allBooksQuery.data?.length ?? total) : total
-  const activeFiltered = isGroup ? groupBooks.length : filteredCount
+  const activeFiltered = isGroup
+    ? groups.reduce((sum, group) => sum + group.count, 0)
+    : filteredCount
   const activeQuery = isGroup ? allBooksQuery : booksQuery
   const authors = useMemo<BookOption[]>(
     () =>
@@ -278,15 +283,19 @@ export default function AllBooks() {
       })),
     [booksQuery.data?.languages],
   )
-  const filtersActive = hasActiveFilters(filters) || query.trim() !== ""
-  const activeFilterCount = [
-    filters.author !== ALL_FILTER,
-    filters.tag !== ALL_FILTER,
-    filters.series !== ALL_FILTER,
-    filters.language !== ALL_FILTER,
-    filters.rating !== "all",
-    filters.incomplete,
-  ].filter(Boolean).length
+  const filtersActive = isGroup
+    ? filters.rating !== "all" || query.trim() !== ""
+    : hasActiveFilters(filters) || query.trim() !== ""
+  const activeFilterCount = isGroup
+    ? [filters.rating !== "all"].filter(Boolean).length
+    : [
+        filters.author !== ALL_FILTER,
+        filters.tag !== ALL_FILTER,
+        filters.series !== ALL_FILTER,
+        filters.language !== ALL_FILTER,
+        filters.rating !== "all",
+        filters.incomplete,
+      ].filter(Boolean).length
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount)
@@ -309,17 +318,7 @@ export default function AllBooks() {
     groupSort.key === DEFAULT_GROUP_SORT.key &&
     groupSort.direction === DEFAULT_GROUP_SORT.direction
   const sortMenuValue = isGroup ? groupSort.key : sortValue
-  const groupSortOptions = useMemo(
-    () =>
-      groupBy === "series"
-        ? [
-            { value: "average" as const, label: "均分 ↓" },
-            { value: "count" as const, label: "作品数 ↓" },
-          ]
-        : GROUP_SORT_OPTIONS,
-    [groupBy],
-  )
-  const sortMenuOptions = isGroup ? groupSortOptions : sortOptions
+  const sortMenuOptions = isGroup ? GROUP_SORT_OPTIONS : sortOptions
   const sortMenuActive = isGroup ? !groupSortIsDefault : !sortIsDefault
 
   const changeSort = (key: SortKey) => setSort((current) => nextSort(current, key))
@@ -402,19 +401,21 @@ export default function AllBooks() {
             mobileFiltersOpen ? "flex" : "hidden"
           } order-3 w-full min-w-0 flex-wrap items-center gap-1.5 sm:order-none sm:flex sm:w-auto`}
         >
-          <AuthorPicker
-            authors={authors}
-            selected={filters.author}
-            total={activeTotal}
-            onSelect={(author) => setFilters((current) => ({ ...current, author }))}
-          />
+          {!isGroup && (
+            <AuthorPicker
+              authors={authors}
+              selected={filters.author}
+              total={activeTotal}
+              onSelect={(author) => setFilters((current) => ({ ...current, author }))}
+            />
+          )}
           {filtersActive && (
             <span className="px-1 text-[16.5px] tabular-nums text-ink-soft/80">
               {activeFiltered} / {activeTotal}
             </span>
           )}
 
-          {tags.length > 0 && (
+          {!isGroup && tags.length > 0 && (
             <Dropdown
               label="筛选标签"
               value={filters.tag}
@@ -431,7 +432,7 @@ export default function AllBooks() {
             />
           )}
 
-          {series.length > 0 && (
+          {!isGroup && series.length > 0 && (
             <Dropdown
               label="筛选系列"
               value={filters.series}
@@ -450,7 +451,7 @@ export default function AllBooks() {
             />
           )}
 
-          {languages.length > 0 && (
+          {!isGroup && languages.length > 0 && (
             <Dropdown
               label="筛选语言"
               value={filters.language}
@@ -467,52 +468,37 @@ export default function AllBooks() {
             />
           )}
 
-          <button
-            type="button"
-            onClick={() =>
-              setFilters((current) => ({ ...current, incomplete: !current.incomplete }))
-            }
-            aria-pressed={filters.incomplete}
-            title="只显示缺少作者、标签或评分的作品"
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[18px] transition ${
-              filters.incomplete
-                ? "border-seal/40 bg-seal/10 text-seal"
-                : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
-            }`}
-          >
-            待完善
-          </button>
+          {!isGroup && (
+            <button
+              type="button"
+              onClick={() =>
+                setFilters((current) => ({ ...current, incomplete: !current.incomplete }))
+              }
+              aria-pressed={filters.incomplete}
+              title="只显示缺少作者、标签或评分的作品"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[18px] transition ${
+                filters.incomplete
+                  ? "border-seal/40 bg-seal/10 text-seal"
+                  : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+              }`}
+            >
+              待完善
+            </button>
+          )}
 
           <Dropdown
-            label="筛选评分"
+            label={isGroup ? "筛选作者均分" : "筛选评分"}
             value={String(filters.rating)}
             active={filters.rating !== "all"}
             align="right"
             onChange={(value) =>
               setFilters((current) => ({ ...current, rating: parseRatingFilter(value) }))
             }
-            options={RATING_FILTERS.map((option) => ({
+            options={(isGroup ? GROUP_RATING_FILTERS : RATING_FILTERS).map((option) => ({
               value: String(option.value),
               label: option.label,
             }))}
           />
-
-          {isGroup && (
-            <Dropdown
-              label="分组方式"
-              value={groupBy}
-              onChange={(value) => {
-                const kind: GroupKind = value === "series" ? "series" : "author"
-                setGroupBy(kind)
-                saveGroupKind(kind)
-                setExpandedAuthors(new Set())
-              }}
-              options={[
-                { value: "author", label: "按作者分组" },
-                { value: "series", label: "按系列分组" },
-              ]}
-            />
-          )}
 
           <Dropdown
             label="排序方式"
@@ -541,7 +527,7 @@ export default function AllBooks() {
           <button
             type="button"
             onClick={clearFilters}
-            disabled={!filtersActive && sortIsDefault && groupSortIsDefault}
+            disabled={!filtersActive && (isGroup ? groupSortIsDefault : sortIsDefault)}
             className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[18px] text-ink-soft transition hover:bg-ink/5 hover:text-ink disabled:cursor-default disabled:opacity-40"
           >
             <svg
@@ -701,7 +687,6 @@ export default function AllBooks() {
               expanded={expandedAuthors}
               columns={libraryCols}
               groupCols={groupCols}
-              kind={groupBy}
               onToggle={toggleAuthor}
               onToggleAll={toggleAllAuthors}
               onMenu={openBookMenu}

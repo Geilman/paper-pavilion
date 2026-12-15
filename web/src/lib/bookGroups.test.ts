@@ -3,6 +3,7 @@ import type { Book } from "../api/client"
 import {
   DEFAULT_GROUP_SORT,
   buildAuthorGroups,
+  matchesAverageRating,
   buildSeriesGroups,
   preferenceFor,
 } from "./bookGroups"
@@ -137,5 +138,17 @@ describe("buildAuthorGroups", () => {
 
   it("默认排序常量为均分降序", () => {
     expect(DEFAULT_GROUP_SORT).toEqual({ key: "average", direction: "desc" })
+  })
+
+
+  it("按作者均分筛选，未评定单独匹配", () => {
+    expect(matchesAverageRating(null, "all")).toBe(true)
+    expect(matchesAverageRating(null, "unrated")).toBe(true)
+    expect(matchesAverageRating(4.5, "unrated")).toBe(false)
+    expect(matchesAverageRating(null, 3)).toBe(false)
+    expect(matchesAverageRating(3.5, 3)).toBe(true)
+    expect(matchesAverageRating(3.5, 4)).toBe(false)
+    expect(matchesAverageRating(4, 4)).toBe(true)
+    expect(matchesAverageRating(4.9, 5)).toBe(false)
   })
 })

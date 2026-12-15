@@ -1,5 +1,5 @@
 import type { Book } from "../api/client"
-import type { SortDirection } from "./bookTable"
+import type { RatingFilter, SortDirection } from "./bookTable"
 
 export type PreferenceLevel = "favorite" | "good" | "average" | "unrated"
 
@@ -118,6 +118,12 @@ export function buildAuthorGroups(
   sort: GroupSort = DEFAULT_GROUP_SORT,
 ): AuthorGroup[] {
   return buildGroups(books, authorName, sort)
+}
+
+export function matchesAverageRating(average: number | null, filter: RatingFilter): boolean {
+  if (filter === "all") return true
+  if (filter === "unrated") return average === null
+  return average !== null && average >= filter
 }
 
 export function buildSeriesGroups(
