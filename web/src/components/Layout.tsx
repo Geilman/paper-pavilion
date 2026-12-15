@@ -82,8 +82,8 @@ export default function Layout() {
           maskImage: "linear-gradient(to bottom, black 0%, black 38%, transparent 100%)",
         }}
       />
-      <div className="relative mx-auto w-full max-w-[1380px] px-4 pb-16 pt-6 sm:px-8 sm:pb-[72px] sm:pt-11">
-        <header className="relative z-20 mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+      <div className="relative mx-auto w-full max-w-[1380px] px-4 pb-14 pt-5 sm:px-8 sm:pb-[72px] sm:pt-11">
+        <header className="relative z-20 mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mb-6 sm:gap-x-6 sm:gap-y-4">
           {isBookDetail || isAuthorPage ? (
             <nav
               aria-label="面包屑"
@@ -155,7 +155,7 @@ export default function Layout() {
             </div>
           )}
 
-          <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto">
+          <div className={`flex items-center justify-end gap-2.5 ${isHome ? "w-full flex-wrap sm:w-auto" : "shrink-0"}`}>
             {isHome && (
               <div
                 className="inline-flex items-center rounded-full border border-ink/15 bg-paper-deep p-[3px]"

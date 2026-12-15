@@ -95,7 +95,15 @@ function AuthorGroupCard({
       </div>
 
       {group.previews.length > 0 && (
-        <div className="mt-3 grid grid-cols-4 gap-2">
+        <div
+          className={`mt-3 grid gap-2 ${
+            group.previews.length <= 2
+              ? "grid-cols-2 sm:grid-cols-4"
+              : group.previews.length === 3
+                ? "grid-cols-3 sm:grid-cols-4"
+                : "grid-cols-4"
+          }`}
+        >
           {group.previews.map((book) => (
             <PreviewCover key={book.id} book={book} from={from} onMenu={onMenu} />
           ))}

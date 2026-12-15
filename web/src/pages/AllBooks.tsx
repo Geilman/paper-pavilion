@@ -1411,16 +1411,18 @@ function BookTable({
         <thead className="text-[16.5px] uppercase tracking-wide text-ink-soft">
           <tr>
             <th scope="col" className="w-9 px-2 py-2.5">
-              <input
-                type="checkbox"
-                checked={allSelected}
-                ref={(input) => {
-                  if (input) input.indeterminate = someSelected && !allSelected
-                }}
-                onChange={(event) => onToggleAll(event.target.checked)}
-                aria-label="全选本页"
-                className="h-3.5 w-3.5 accent-seal"
-              />
+              <label className="-m-2 inline-flex cursor-pointer items-center justify-center p-2">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  ref={(input) => {
+                    if (input) input.indeterminate = someSelected && !allSelected
+                  }}
+                  onChange={(event) => onToggleAll(event.target.checked)}
+                  aria-label="全选本页"
+                  className="h-4 w-4 accent-seal sm:h-3.5 sm:w-3.5"
+                />
+              </label>
             </th>
             <SortHeader
               label="作品"
@@ -1549,13 +1551,15 @@ function BookRow({
       }}
     >
       <td className="px-2 py-2.5">
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={() => onToggle(book.id)}
-          aria-label={`选择 ${label}`}
-          className="h-3.5 w-3.5 accent-seal"
-        />
+        <label className="-m-2 inline-flex cursor-pointer items-center justify-center p-2">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggle(book.id)}
+            aria-label={`选择 ${label}`}
+            className="h-4 w-4 accent-seal sm:h-3.5 sm:w-3.5"
+          />
+        </label>
       </td>
       <th scope="row" className="max-w-0 px-3 py-2.5 text-left font-normal">
         <Link
@@ -1612,7 +1616,7 @@ function BookRow({
           onClick={() => onEdit(book)}
           aria-label={`编辑 ${label} 的元数据`}
           title="编辑元数据"
-          className="rounded-md p-1.5 text-ink-soft opacity-100 transition hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-seal/50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus-visible:opacity-100"
+          className="rounded-md p-2.5 text-ink-soft opacity-100 transition hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-seal/50 sm:p-1.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus-visible:opacity-100"
         >
           <svg
             viewBox="0 0 24 24"
