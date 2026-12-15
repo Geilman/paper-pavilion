@@ -135,7 +135,7 @@ books:
 
 - 后端：Go 单二进制 + `chi` + 纯 Go SQLite（`modernc.org/sqlite`），前端构建产物通过 `go:embed` 内嵌。
 - 前端：React 19、TypeScript、Vite、Tailwind CSS v4、TanStack Query。
-- 字体：LXGW WenKai（霞鹜文楷），WOFF2 自托管，SIL Open Font License 1.1，许可证见 `web/public/fonts/OFL.txt`。
+- 字体：正文与界面使用 LXGW WenKai（霞鹜文楷），WOFF2 自托管，SIL Open Font License 1.1，许可证见 `web/public/fonts/OFL.txt`；站点名、页面大标题、404 与作者分组卡片作者名等展示字使用不明体-粗体（BuMing Bold），自托管于 `web/public/fonts/buming-bold.woff2`。
 
 ```
 cmd/server/          程序入口

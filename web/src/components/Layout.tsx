@@ -134,7 +134,7 @@ export default function Layout() {
             <div className="flex min-w-0 items-baseline gap-3">
               <Link
                 to="/"
-                className="shrink-0 font-serif text-2xl font-semibold tracking-[0.06em] text-ink"
+                className="shrink-0 font-display text-2xl tracking-[0.06em] text-ink"
               >
                 纸间阁
               </Link>

@@ -11,11 +11,11 @@ import {
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-9 place-items-center rounded-lg bg-seal font-serif text-xl text-[#0e0e10] shadow-sm">
+      <span className="grid size-9 place-items-center rounded-lg bg-seal font-display text-xl text-[#0e0e10] shadow-sm">
         纸
       </span>
       <div>
-        <p className="font-serif text-xl leading-none text-ink">纸间阁</p>
+        <p className="font-display text-xl leading-none text-ink">纸间阁</p>
         <p className="mt-1 text-[16.5px] tracking-[0.2em] text-ink-soft">PAPER PAVILION</p>
       </div>
     </div>

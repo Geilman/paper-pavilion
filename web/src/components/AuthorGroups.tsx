@@ -70,7 +70,7 @@ function AuthorGroupCard({
           to={authorPath(group.name)}
           state={{ from }}
           onClick={(event) => event.stopPropagation()}
-          className="min-w-0 flex-1 truncate font-serif text-[22.5px] font-medium text-ink transition hover:text-seal hover:underline"
+          className="min-w-0 flex-1 truncate font-display text-[22.5px] text-ink transition hover:text-seal hover:underline"
           title={`查看 ${group.name} 的作者页`}
         >
           {group.name}
@@ -136,7 +136,7 @@ function PreviewCover({
     >
       <span
         aria-hidden="true"
-        className="absolute inset-0 flex items-center justify-center font-serif text-[24px] text-white/85 drop-shadow-sm"
+        className="absolute inset-0 flex items-center justify-center font-display text-[24px] text-white/85 drop-shadow-sm"
       >
         {initialOf(label)}
       </span>

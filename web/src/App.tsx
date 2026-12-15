@@ -22,7 +22,7 @@ const queryClient = new QueryClient({
 function NotFound() {
   return (
     <div className="py-24 text-center">
-      <p className="font-serif text-5xl tracking-widest text-ink-soft/50">404</p>
+      <p className="font-display text-5xl tracking-widest text-ink-soft/50">404</p>
       <p className="mt-4 text-sm text-ink-soft">页面不存在</p>
       <Link
         to="/"

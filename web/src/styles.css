@@ -10,6 +10,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "BuMing";
+  src: url("../fonts/buming-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 @theme {
   --color-paper: #121213;
   --color-paper-deep: #1f1f20;
@@ -36,6 +44,7 @@
   --text-4xl--line-height: 60px;
   --text-5xl: 72px;
   --text-5xl--line-height: 1;
+  --font-display: "BuMing", "LXGW WenKai", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --font-serif: "LXGW WenKai", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --font-sans: "LXGW WenKai", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }

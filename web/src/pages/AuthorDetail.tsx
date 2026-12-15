@@ -90,7 +90,7 @@ export default function AuthorDetail() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.24em] text-ink-soft/70">作者</p>
-            <h1 className="mt-2 break-words font-serif text-3xl font-semibold leading-tight sm:text-4xl">
+            <h1 className="mt-2 break-words font-display text-3xl leading-tight sm:text-4xl">
               {author.name}
             </h1>
           </div>
