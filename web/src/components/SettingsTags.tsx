@@ -77,7 +77,7 @@ export default function SettingsTags() {
   return (
     <section
       aria-labelledby="tags-heading"
-      className="rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+      className="rounded-2xl border border-ink/15 bg-paper-deep p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -119,7 +119,7 @@ export default function SettingsTags() {
           还没有标签。可以在书详情或列表的编辑窗口里添加。
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-ink/15 rounded-xl border border-ink/15 bg-paper/50">
+        <ul className="mt-4 divide-y divide-ink/15 rounded-xl border border-ink/15 bg-paper">
           {tags.map((tag) => (
             <li key={tag.name} className="flex items-center gap-3 px-3 py-2.5">
               <span className="min-w-0 flex-1 truncate text-sm text-ink">{tag.name}</span>

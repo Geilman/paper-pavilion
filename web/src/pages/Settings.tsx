@@ -142,7 +142,7 @@ export default function Settings() {
       <section
         id="settings-scan"
         aria-labelledby="scan-heading"
-        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-paper-deep p-4 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -243,7 +243,7 @@ export default function Settings() {
       <section
         id="settings-library"
         aria-labelledby="library-heading"
-        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-paper-deep p-4 sm:p-6"
       >
         <div>
           <h2 id="library-heading" className="font-serif text-lg font-semibold">
@@ -302,7 +302,7 @@ export default function Settings() {
       <section
         id="settings-trash"
         aria-labelledby="trash-heading"
-        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-white/40 p-4 dark:bg-white/5 sm:p-6"
+        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-paper-deep p-4 sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
