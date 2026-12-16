@@ -75,14 +75,14 @@ export default function Layout() {
     <div className="relative min-h-dvh overflow-x-clip text-ink">
       <div
         aria-hidden="true"
-        className={`pointer-events-none ${isHome ? "fixed" : "absolute"} inset-x-0 top-0 z-10 h-32 bg-gradient-to-b from-paper via-paper/70 to-transparent backdrop-blur-2xl sm:h-40`}
+        className={`pointer-events-none ${isHome ? "fixed" : "absolute"} inset-x-0 top-0 z-0 h-32 bg-gradient-to-b from-paper via-paper/70 to-transparent backdrop-blur-2xl sm:h-40`}
         style={{
           WebkitMaskImage:
             "linear-gradient(to bottom, black 0%, black 38%, transparent 100%)",
           maskImage: "linear-gradient(to bottom, black 0%, black 38%, transparent 100%)",
         }}
       />
-      <div className="relative mx-auto w-full max-w-[1380px] px-4 pb-14 pt-5 sm:px-8 sm:pb-[72px] sm:pt-11">
+      <div className="relative z-10 mx-auto w-full max-w-[1380px] px-4 pb-14 pt-5 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header className="relative z-20 mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mb-6 sm:gap-x-6 sm:gap-y-4">
           {isBookDetail || isAuthorPage ? (
             <nav
