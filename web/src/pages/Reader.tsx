@@ -142,6 +142,8 @@ export default function Reader() {
   const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null)
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
   const swipe = useRef<{ x: number; y: number; at: number } | null>(null)
+  const scrollTap = useRef<{ pointerId: number; x: number; y: number; at: number } | null>(null)
+  const lastCenterTap = useRef<{ x: number; y: number; at: number } | null>(null)
 
   const pages = pagesQuery.data ?? []
   const total = pages.length
@@ -529,6 +531,63 @@ export default function Reader() {
     return () => element.removeEventListener("wheel", onWheel)
   }, [fit, goNext, goPrev, zoom, scrollMode])
 
+  const handleCenterTap = (clientX: number, clientY: number, pointerType: string) => {
+    if (pointerType !== "touch") {
+      setChrome((value) => !value)
+      return
+    }
+    if (chrome) {
+      lastCenterTap.current = null
+      setChrome(false)
+      return
+    }
+    const now = performance.now()
+    const previous = lastCenterTap.current
+    if (
+      previous &&
+      now - previous.at <= 300 &&
+      Math.hypot(clientX - previous.x, clientY - previous.y) <= 20
+    ) {
+      lastCenterTap.current = null
+      setChrome(true)
+      return
+    }
+    lastCenterTap.current = { x: clientX, y: clientY, at: now }
+  }
+
+  const onScrollPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return
+    scrollTap.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      at: performance.now(),
+    }
+  }
+
+  const onScrollPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = scrollTap.current
+    scrollTap.current = null
+    if (!start || start.pointerId !== event.pointerId) return
+    const dx = event.clientX - start.x
+    const dy = event.clientY - start.y
+    if (
+      performance.now() - start.at > 350 ||
+      Math.abs(dx) >= 12 ||
+      Math.abs(dy) >= 12
+    ) {
+      return
+    }
+    const rect = stageRef.current?.getBoundingClientRect()
+    const ratio = rect ? (event.clientX - rect.left) / rect.width : 0.5
+    if (event.pointerType === "touch" && (ratio < 0.22 || ratio > 0.78)) return
+    handleCenterTap(event.clientX, event.clientY, event.pointerType)
+  }
+
+  const onScrollPointerCancel = () => {
+    scrollTap.current = null
+  }
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -540,6 +599,7 @@ export default function Reader() {
       swipe.current = null
       return
     }
+    swipe.current = { x: event.clientX, y: event.clientY, at: performance.now() }
     if (zoom > 1) {
       drag.current = {
         x: event.clientX,
@@ -549,7 +609,7 @@ export default function Reader() {
         moved: false,
       }
     } else {
-      swipe.current = { x: event.clientX, y: event.clientY, at: performance.now() }
+      drag.current = null
     }
   }
 
@@ -574,8 +634,12 @@ export default function Reader() {
     pointers.current.delete(event.pointerId)
     if (pointers.current.size < 2) pinch.current = null
     if (drag.current) {
+      const moved = drag.current.moved
       drag.current = null
-      return
+      if (moved) {
+        swipe.current = null
+        return
+      }
     }
     const start = swipe.current
     swipe.current = null
@@ -584,6 +648,7 @@ export default function Reader() {
     const dy = event.clientY - start.y
     const elapsed = performance.now() - start.at
     if (elapsed < 700 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      lastCenterTap.current = null
       const forward = direction === "rtl" ? dx > 0 : dx < 0
       if (forward) goNext()
       else goPrev()
@@ -593,13 +658,15 @@ export default function Reader() {
       const rect = stageRef.current?.getBoundingClientRect()
       const ratio = rect ? (event.clientX - rect.left) / rect.width : 0.5
       if (ratio < 0.22) {
+        lastCenterTap.current = null
         if (direction === "rtl") goNext()
         else goPrev()
       } else if (ratio > 0.78) {
+        lastCenterTap.current = null
         if (direction === "rtl") goPrev()
         else goNext()
       } else {
-        setChrome((value) => !value)
+        handleCenterTap(event.clientX, event.clientY, event.pointerType)
       }
     }
   }
@@ -668,11 +735,11 @@ export default function Reader() {
             ? "relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#121213]"
             : "relative flex min-h-0 flex-1 items-center justify-center overflow-auto"
         }
-        style={{ touchAction: scrollMode ? "auto" : zoom > 1 ? "none" : "pan-y" }}
-        onPointerDown={scrollMode ? undefined : onPointerDown}
+        style={{ touchAction: !scrollMode && zoom > 1 ? "none" : "pan-y" }}
+        onPointerDown={scrollMode ? onScrollPointerDown : onPointerDown}
         onPointerMove={scrollMode ? undefined : onPointerMove}
-        onPointerUp={scrollMode ? undefined : onPointerUp}
-        onPointerCancel={scrollMode ? undefined : onPointerUp}
+        onPointerUp={scrollMode ? onScrollPointerUp : onPointerUp}
+        onPointerCancel={scrollMode ? onScrollPointerCancel : onPointerUp}
       >
         {scrollMode ? (
           <div
