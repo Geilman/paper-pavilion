@@ -703,9 +703,23 @@ export default function Reader() {
       >
         <Link
           to={`/books/${bookId}`}
-          className="rounded-full bg-white/10 px-3 py-1.5 text-sm backdrop-blur transition hover:bg-white/20"
+          aria-label="返回详情"
+          title="返回详情"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 backdrop-blur transition hover:bg-white/20"
         >
-          ← 详情
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </svg>
         </Link>
         <div className="min-w-0">
           <h1 className="truncate font-serif text-base font-medium">{title}</h1>
@@ -915,8 +929,6 @@ export default function Reader() {
               </div>
             )}
           </div>
-          <span className="mx-0.5 h-5 w-px bg-white/15" />
-          <ToolButton label="页面" hint="t" onClick={() => navigate(`/books/${bookId}`)} />
         </div>
         <div className="mx-auto mt-2 h-0.5 max-w-4xl overflow-hidden rounded-full bg-white/15">
           <div
