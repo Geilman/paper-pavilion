@@ -43,7 +43,7 @@ func New(d Deps) http.Handler {
 		d.Archive = archive.NewCache(4)
 	}
 	if d.Auth == nil && d.Store != nil {
-		d.Auth = auth.New(d.Store, d.Config.AuthPassword, d.Config.AuthDisabled)
+		d.Auth = auth.New(d.Store, d.Config.AuthUsername, d.Config.AuthPassword, d.Config.AuthDisabled)
 	}
 	if d.loginLimiter == nil {
 		d.loginLimiter = newLoginLimiter()
@@ -58,7 +58,6 @@ func New(d Deps) http.Handler {
 		api.Use(d.checkOrigin)
 		api.Get("/auth/status", d.authStatus)
 		api.Post("/auth/login", d.login)
-		api.Post("/auth/setup", d.setup)
 		api.Post("/auth/logout", d.logout)
 
 		api.Group(func(api chi.Router) {

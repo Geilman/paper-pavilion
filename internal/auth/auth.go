@@ -1,4 +1,4 @@
-// Package auth implements the single-user password and session model.
+// Package auth implements the single-account username/password and session model.
 package auth
 
 import (
@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -19,23 +20,29 @@ import (
 )
 
 const (
+	// UsernameSetting stores the single local account name.
+	UsernameSetting = "auth.username"
 	// PasswordSetting stores the bcrypt hash of the local password.
 	PasswordSetting = "auth.password_hash"
+	// DefaultUsername is the initial account name.
+	DefaultUsername = "root"
+	// DefaultPassword is the initial password seeded on first run.
+	DefaultPassword = "123456"
 	// SessionTTL is how long a login stays valid.
 	SessionTTL = 30 * 24 * time.Hour
-	// MinPasswordLength is the minimum accepted password length in runes.
+	// MinPasswordLength is the minimum accepted password length in runes
+	// when changing the password from the settings page.
 	MinPasswordLength = 8
 	// MaxPasswordBytes keeps bcrypt from truncating passwords.
 	MaxPasswordBytes = 72
 )
 
 var (
-	ErrNotInitialized  = errors.New("尚未设置密码")
-	ErrAlreadySetup    = errors.New("密码已经设置")
-	ErrInvalidPassword = errors.New("密码错误")
-	ErrWeakPassword    = fmt.Errorf("密码至少需要 %d 个字符", MinPasswordLength)
-	ErrPasswordTooLong = fmt.Errorf("密码不能超过 %d 字节", MaxPasswordBytes)
-	ErrPasswordManaged = errors.New("密码由 AUTH_PASSWORD 环境变量管理")
+	ErrInvalidCredentials = errors.New("用户名或密码错误")
+	ErrInvalidPassword    = errors.New("密码错误")
+	ErrWeakPassword       = fmt.Errorf("密码至少需要 %d 个字符", MinPasswordLength)
+	ErrPasswordTooLong    = fmt.Errorf("密码不能超过 %d 字节", MaxPasswordBytes)
+	ErrPasswordManaged    = errors.New("密码由 AUTH_PASSWORD 环境变量管理")
 )
 
 // Store is the persistence subset the manager needs.
@@ -49,19 +56,22 @@ type Store interface {
 	DeleteAllSessions(ctx context.Context) error
 }
 
-// Manager handles password setup, login, and sessions.
+// Manager handles login and sessions for the single account.
 type Manager struct {
 	store       Store
+	envUsername string
 	envPassword string
 	disabled    bool
 	now         func() time.Time
+	seedMu      sync.Mutex
 }
 
-// New returns an auth manager. envPassword, when non-empty, takes precedence
-// over any password stored in the database.
-func New(st Store, envPassword string, disabled bool) *Manager {
+// New returns an auth manager. envUsername and envPassword, when non-empty,
+// take precedence over the account stored in the database.
+func New(st Store, envUsername, envPassword string, disabled bool) *Manager {
 	return &Manager{
 		store:       st,
+		envUsername: strings.TrimSpace(envUsername),
 		envPassword: envPassword,
 		disabled:    disabled,
 		now:         time.Now,
@@ -74,19 +84,63 @@ func (m *Manager) Disabled() bool { return m.disabled }
 // EnvManaged reports whether the password comes from AUTH_PASSWORD.
 func (m *Manager) EnvManaged() bool { return m.envPassword != "" }
 
-// Initialized reports whether a password is available.
-func (m *Manager) Initialized(ctx context.Context) (bool, error) {
-	if m.envPassword != "" {
-		return true, nil
+func (m *Manager) defaultUsername() string {
+	if m.envUsername != "" {
+		return m.envUsername
 	}
-	_, err := m.store.GetSetting(ctx, PasswordSetting)
-	if errors.Is(err, store.ErrNotFound) {
-		return false, nil
+	return DefaultUsername
+}
+
+// ensureAccount seeds the default single account on first run.
+func (m *Manager) ensureAccount(ctx context.Context) error {
+	if m.disabled || m.envPassword != "" {
+		return nil
+	}
+	m.seedMu.Lock()
+	defer m.seedMu.Unlock()
+
+	username := m.defaultUsername()
+	if _, err := m.store.GetSetting(ctx, UsernameSetting); errors.Is(err, store.ErrNotFound) {
+		if err := m.store.SetSetting(ctx, UsernameSetting, username); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+
+	if _, err := m.store.GetSetting(ctx, PasswordSetting); errors.Is(err, store.ErrNotFound) {
+		hash, err := bcrypt.GenerateFromPassword([]byte(DefaultPassword), bcrypt.DefaultCost)
+		if err != nil {
+			return fmt.Errorf("hash default password: %w", err)
+		}
+		if err := m.store.SetSetting(ctx, PasswordSetting, string(hash)); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	return nil
+}
+
+// Username returns the account name shown to the login screen.
+func (m *Manager) Username(ctx context.Context) (string, error) {
+	if m.disabled {
+		return m.defaultUsername(), nil
+	}
+	if m.envUsername != "" {
+		return m.envUsername, nil
+	}
+	if err := m.ensureAccount(ctx); err != nil {
+		return "", err
+	}
+	name, err := m.store.GetSetting(ctx, UsernameSetting)
+	if errors.Is(err, store.ErrNotFound) || strings.TrimSpace(name) == "" {
+		return DefaultUsername, nil
 	}
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	return true, nil
+	return name, nil
 }
 
 // Authenticate checks a session token.
@@ -100,51 +154,37 @@ func (m *Manager) Authenticate(ctx context.Context, token string) (bool, error) 
 	return m.store.SessionValid(ctx, tokenHash(token), m.now().Add(-SessionTTL))
 }
 
-// Setup stores the first password and returns a session token.
-func (m *Manager) Setup(ctx context.Context, password string) (string, error) {
+// Login verifies the single account's username and password and returns a session token.
+func (m *Manager) Login(ctx context.Context, username, password string) (string, error) {
 	if m.disabled {
 		return "", nil
 	}
+	username = strings.TrimSpace(username)
 	if m.envPassword != "" {
-		return "", ErrAlreadySetup
-	}
-	initialized, err := m.Initialized(ctx)
-	if err != nil {
-		return "", err
-	}
-	if initialized {
-		return "", ErrAlreadySetup
-	}
-	hash, err := hashPassword(password)
-	if err != nil {
-		return "", err
-	}
-	if err := m.store.SetSetting(ctx, PasswordSetting, string(hash)); err != nil {
-		return "", err
-	}
-	return m.newSession(ctx)
-}
-
-// Login verifies a password and returns a session token.
-func (m *Manager) Login(ctx context.Context, password string) (string, error) {
-	if m.disabled {
-		return "", nil
-	}
-	if m.envPassword != "" {
-		if subtle.ConstantTimeCompare([]byte(password), []byte(m.envPassword)) != 1 {
-			return "", ErrInvalidPassword
+		userOK := subtle.ConstantTimeCompare([]byte(username), []byte(m.defaultUsername())) == 1
+		passOK := subtle.ConstantTimeCompare([]byte(password), []byte(m.envPassword)) == 1
+		if !userOK || !passOK {
+			return "", ErrInvalidCredentials
 		}
 		return m.newSession(ctx)
 	}
-	hash, err := m.store.GetSetting(ctx, PasswordSetting)
-	if errors.Is(err, store.ErrNotFound) {
-		return "", ErrNotInitialized
+	if err := m.ensureAccount(ctx); err != nil {
+		return "", err
 	}
+	storedUser, err := m.store.GetSetting(ctx, UsernameSetting)
+	if errors.Is(err, store.ErrNotFound) || strings.TrimSpace(storedUser) == "" {
+		storedUser = DefaultUsername
+	} else if err != nil {
+		return "", err
+	}
+	hash, err := m.store.GetSetting(ctx, PasswordSetting)
 	if err != nil {
 		return "", err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
-		return "", ErrInvalidPassword
+	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(storedUser)) == 1
+	passOK := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+	if !userOK || !passOK {
+		return "", ErrInvalidCredentials
 	}
 	return m.newSession(ctx)
 }
@@ -158,7 +198,10 @@ func (m *Manager) ChangePassword(ctx context.Context, current, next string) (str
 	if m.envPassword != "" {
 		return "", ErrPasswordManaged
 	}
-	if err := m.verify(ctx, current); err != nil {
+	if err := m.ensureAccount(ctx); err != nil {
+		return "", err
+	}
+	if err := m.verifyPassword(ctx, current); err != nil {
 		return "", err
 	}
 	hash, err := hashPassword(next)
@@ -182,19 +225,10 @@ func (m *Manager) Logout(ctx context.Context, token string) error {
 	return m.store.DeleteSession(ctx, tokenHash(token))
 }
 
-func (m *Manager) verify(ctx context.Context, password string) error {
-	if m.envPassword != "" {
-		if subtle.ConstantTimeCompare([]byte(password), []byte(m.envPassword)) != 1 {
-			return ErrInvalidPassword
-		}
-		return nil
-	}
+func (m *Manager) verifyPassword(ctx context.Context, password string) error {
 	hash, err := m.store.GetSetting(ctx, PasswordSetting)
-	if errors.Is(err, store.ErrNotFound) {
-		return ErrNotInitialized
-	}
 	if err != nil {
-		return err
+		return ErrInvalidPassword
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return ErrInvalidPassword

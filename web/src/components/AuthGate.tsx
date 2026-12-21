@@ -4,7 +4,6 @@ import {
   AUTH_CHANGED_EVENT,
   fetchAuthStatus,
   login,
-  setupPassword,
   type AuthStatus,
 } from "../api/client"
 
@@ -54,21 +53,16 @@ function LoadingScreen() {
 }
 
 function LoginScreen({ status, onAuthed }: { status: AuthStatus; onAuthed: (next: AuthStatus) => void }) {
-  const firstRun = !status.initialized
+  const [username, setUsername] = useState(status.username || "root")
   const [password, setPassword] = useState("")
-  const [confirm, setConfirm] = useState("")
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setError("")
-    if (firstRun && password !== confirm) {
-      setError("两次输入的密码不一致")
-      return
-    }
-    if (firstRun && password.length < 8) {
-      setError("密码至少需要 8 个字符")
+    if (!username.trim()) {
+      setError("请输入用户名")
       return
     }
     if (!password) {
@@ -77,10 +71,10 @@ function LoginScreen({ status, onAuthed }: { status: AuthStatus; onAuthed: (next
     }
     setPending(true)
     try {
-      const next = firstRun ? await setupPassword(password) : await login(password)
+      const next = await login(username.trim(), password)
       onAuthed(next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "操作失败，请重试")
+      setError(err instanceof Error ? err.message : "登录失败，请重试")
     } finally {
       setPending(false)
     }
@@ -88,43 +82,35 @@ function LoginScreen({ status, onAuthed }: { status: AuthStatus; onAuthed: (next
 
   return (
     <AuthShell>
-      <p className="text-[16.5px] font-medium tracking-[0.18em] text-seal">
-        {firstRun ? "首次使用" : "欢迎回来"}
-      </p>
-      <h1 className="mt-2 font-serif text-2xl tracking-wide text-ink">
-        {firstRun ? "为书库设置密码" : "登录纸间阁"}
-      </h1>
+      <p className="text-[16.5px] font-medium tracking-[0.18em] text-seal">欢迎回来</p>
+      <h1 className="mt-2 font-serif text-2xl tracking-wide text-ink">登录纸间阁</h1>
       <p className="mt-2 text-[19.5px] leading-relaxed text-ink-soft">
-        {firstRun
-          ? "密码只保存在这台设备上，用于保护你的漫画库。设置后即可开始阅读。"
-          : "输入密码以继续阅读你的漫画库。"}
+        输入账户名和密码以继续阅读你的漫画库。
       </p>
       <form className="mt-6 space-y-4" onSubmit={submit}>
         <label className="block">
-          <span className="text-xs font-medium text-ink-soft">密码</span>
+          <span className="text-xs font-medium text-ink-soft">用户名</span>
           <input
             autoFocus
-            autoComplete={firstRun ? "new-password" : "current-password"}
+            autoComplete="username"
+            className="mt-1.5 w-full rounded-lg border border-ink/12 bg-paper px-3 py-2.5 text-sm text-ink outline-none transition focus:border-seal/70 focus:ring-2 focus:ring-seal/15"
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="请输入用户名"
+            type="text"
+            value={username}
+          />
+        </label>
+        <label className="block">
+          <span className="text-xs font-medium text-ink-soft">密码</span>
+          <input
+            autoComplete="current-password"
             className="mt-1.5 w-full rounded-lg border border-ink/12 bg-paper px-3 py-2.5 text-sm text-ink outline-none transition focus:border-seal/70 focus:ring-2 focus:ring-seal/15"
             onChange={(event) => setPassword(event.target.value)}
-            placeholder={firstRun ? "至少 8 个字符" : "请输入密码"}
+            placeholder="请输入密码"
             type="password"
             value={password}
           />
         </label>
-        {firstRun && (
-          <label className="block">
-            <span className="text-xs font-medium text-ink-soft">确认密码</span>
-            <input
-              autoComplete="new-password"
-              className="mt-1.5 w-full rounded-lg border border-ink/12 bg-paper px-3 py-2.5 text-sm text-ink outline-none transition focus:border-seal/70 focus:ring-2 focus:ring-seal/15"
-              onChange={(event) => setConfirm(event.target.value)}
-              placeholder="再输入一次"
-              type="password"
-              value={confirm}
-            />
-          </label>
-        )}
         {error && (
           <p className="rounded-lg bg-red-500/10 px-3 py-2 text-[19.5px] text-red-700 dark:text-red-300" role="alert">
             {error}
@@ -135,7 +121,7 @@ function LoginScreen({ status, onAuthed }: { status: AuthStatus; onAuthed: (next
           disabled={pending}
           type="submit"
         >
-          {pending ? "请稍候…" : firstRun ? "设置密码并进入" : "进入书库"}
+          {pending ? "登录中…" : "登录"}
         </button>
       </form>
     </AuthShell>

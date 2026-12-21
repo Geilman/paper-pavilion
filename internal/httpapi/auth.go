@@ -15,13 +15,14 @@ import (
 const sessionCookie = "pp_session"
 
 type authStatusDTO struct {
-	Initialized          bool `json:"initialized"`
-	Authenticated        bool `json:"authenticated"`
-	Disabled             bool `json:"disabled"`
-	PasswordManagedByEnv bool `json:"passwordManagedByEnv"`
+	Authenticated        bool   `json:"authenticated"`
+	Disabled             bool   `json:"disabled"`
+	Username             string `json:"username"`
+	PasswordManagedByEnv bool   `json:"passwordManagedByEnv"`
 }
 
-type passwordRequest struct {
+type loginRequest struct {
+	Username string `json:"username"`
 	Password string `json:"password"`
 }
 
@@ -33,11 +34,11 @@ type changePasswordRequest struct {
 func (d Deps) authStatus(w http.ResponseWriter, r *http.Request) {
 	if d.Auth == nil || d.Auth.Disabled() {
 		writeJSON(w, http.StatusOK, authStatusDTO{
-			Initialized: true, Authenticated: true, Disabled: true,
+			Authenticated: true, Disabled: true,
 		})
 		return
 	}
-	initialized, err := d.Auth.Initialized(r.Context())
+	username, err := d.Auth.Username(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -48,16 +49,16 @@ func (d Deps) authStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, authStatusDTO{
-		Initialized:          initialized,
 		Authenticated:        ok,
 		Disabled:             false,
+		Username:             username,
 		PasswordManagedByEnv: d.Auth.EnvManaged(),
 	})
 }
 
 func (d Deps) login(w http.ResponseWriter, r *http.Request) {
 	if d.Auth == nil || d.Auth.Disabled() {
-		writeJSON(w, http.StatusOK, authStatusDTO{Initialized: true, Authenticated: true, Disabled: true})
+		writeJSON(w, http.StatusOK, authStatusDTO{Authenticated: true, Disabled: true})
 		return
 	}
 	ip := clientIP(r)
@@ -66,36 +67,27 @@ func (d Deps) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "尝试次数过多，请稍后再试")
 		return
 	}
-	var body passwordRequest
+	var body loginRequest
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	token, err := d.Auth.Login(r.Context(), body.Password)
+	token, err := d.Auth.Login(r.Context(), body.Username, body.Password)
 	if err != nil {
 		d.writeAuthError(w, err)
+		return
+	}
+	username, err := d.Auth.Username(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}
 	d.loginLimiter.Reset(ip)
 	d.setSession(w, r, token)
-	writeJSON(w, http.StatusOK, authStatusDTO{Initialized: true, Authenticated: true, PasswordManagedByEnv: d.Auth.EnvManaged()})
-}
-
-func (d Deps) setup(w http.ResponseWriter, r *http.Request) {
-	if d.Auth == nil || d.Auth.Disabled() {
-		writeError(w, http.StatusConflict, "auth_disabled", "认证已关闭")
-		return
-	}
-	var body passwordRequest
-	if !decodeJSON(w, r, &body) {
-		return
-	}
-	token, err := d.Auth.Setup(r.Context(), body.Password)
-	if err != nil {
-		d.writeAuthError(w, err)
-		return
-	}
-	d.setSession(w, r, token)
-	writeJSON(w, http.StatusOK, authStatusDTO{Initialized: true, Authenticated: true, PasswordManagedByEnv: d.Auth.EnvManaged()})
+	writeJSON(w, http.StatusOK, authStatusDTO{
+		Authenticated:        true,
+		Username:             username,
+		PasswordManagedByEnv: d.Auth.EnvManaged(),
+	})
 }
 
 func (d Deps) logout(w http.ResponseWriter, r *http.Request) {
@@ -129,10 +121,8 @@ func (d Deps) changePassword(w http.ResponseWriter, r *http.Request) {
 
 func (d Deps) writeAuthError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, auth.ErrNotInitialized):
-		writeError(w, http.StatusConflict, "not_initialized", "请先设置访问密码")
-	case errors.Is(err, auth.ErrAlreadySetup):
-		writeError(w, http.StatusConflict, "already_initialized", "访问密码已经设置")
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		writeError(w, http.StatusUnauthorized, "invalid_credentials", "用户名或密码错误")
 	case errors.Is(err, auth.ErrInvalidPassword):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", "密码错误")
 	case errors.Is(err, auth.ErrWeakPassword):

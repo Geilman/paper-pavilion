@@ -390,9 +390,8 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 | DELETE | `/api/trash/{id}` | 永久删除 |
 | POST | `/api/scan` | 触发扫描 |
 | GET | `/api/scan/status` | 扫描状态 |
-| GET | `/api/auth/status` | 初始化 / 登录 / 禁用状态 |
-| POST | `/api/auth/setup` | 首次设置密码并登录 |
-| POST | `/api/auth/login` | 密码登录 |
+| GET | `/api/auth/status` | 登录 / 禁用状态与账户名 |
+| POST | `/api/auth/login` | 用户名 + 密码登录 |
 | POST | `/api/auth/logout` | 退出当前会话 |
 | POST | `/api/auth/password` | 修改密码，注销其他会话 |
 | GET | `/healthz` | 健康检查（始终在根路径） |
@@ -403,7 +402,7 @@ sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER, expires_at INTEGER);
 
 ## 11. 认证与安全
 
-- 单用户。默认无密码（`AUTH_DISABLED=true`，适合可信内网）；设为 `false` 时启用登录，首次打开网页设置密码；环境变量 `AUTH_PASSWORD` 可预置并优先于数据库。
+- 单账户，无注册入口。默认启用登录页（`AUTH_DISABLED=false`），首次启动自动创建用户名 `root`、密码 `123456`（只保存 bcrypt 哈希），登录后可在设置中改密。环境变量 `AUTH_USERNAME` / `AUTH_PASSWORD` 可覆盖并优先于数据库。
 - 密码用 bcrypt 哈希；登录失败按客户端 IP 限速（15 分钟内 10 次），成功后清零。
 - 会话：32 字节随机 token，数据库只存 SHA-256 摘要；HttpOnly、SameSite=Lax、Secure（HTTPS 时）；固定 30 天过期，服务端每次登录清理过期会话。
 - 文件名/页名校验：拒绝路径分隔符、`..`、控制字符；绝不把 ZIP 条目名拼成文件系统路径。
@@ -424,6 +423,7 @@ services:
       LIBRARY_DIR: /library
       DATA_DIR: /data
       SCAN_INTERVAL: "0"      # 例：30m
+      # AUTH_USERNAME: "root"
       # AUTH_PASSWORD: "change-me"
     volumes:
       - /volume1/comics:/library       # 读写
@@ -431,7 +431,7 @@ services:
     restart: unless-stopped
 ```
 
-- 环境变量：`PORT`、`LIBRARY_DIR`、`DATA_DIR`、`BASE_PATH`、`AUTH_PASSWORD`、`AUTH_DISABLED`、`SCAN_INTERVAL`、`SCAN_ON_START`、`PUID`、`PGID`、`CHOWN_LIBRARY`、`TZ`。
+- 环境变量：`PORT`、`LIBRARY_DIR`、`DATA_DIR`、`BASE_PATH`、`AUTH_USERNAME`、`AUTH_PASSWORD`、`AUTH_DISABLED`、`SCAN_INTERVAL`、`SCAN_ON_START`、`PUID`、`PGID`、`CHOWN_LIBRARY`、`TZ`。
 - Dockerfile 多阶段：Node 构建前端 → Go 构建（`CGO_ENABLED=0`）→ 运行镜像；暴露 8080；`HEALTHCHECK /healthz`。
 - 镜像目标 < 80 MB；同时输出 `linux/amd64` 与 `linux/arm64`。
 - 备份建议：`library.yaml` + `/data`（数据库与缓存）；缩略图缓存可丢。

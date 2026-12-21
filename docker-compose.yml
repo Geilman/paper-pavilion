@@ -11,10 +11,10 @@ services:
       DATA_DIR: /data
       SCAN_ON_START: "true"
       # SCAN_INTERVAL: 30m
-      # 镜像默认无密码（AUTH_DISABLED=true）。启用密码需同时设置
-      # AUTH_DISABLED: "false" 和 AUTH_PASSWORD。
-      # AUTH_DISABLED: "false"
+      # 默认启用登录页（初始账户 root / 123456）。可用环境变量覆盖密码：
+      # AUTH_USERNAME: "root"
       # AUTH_PASSWORD: "请改成强密码"
+      # 需要关闭认证时设置 AUTH_DISABLED: "true"。
       # 容器默认以 PUID:PGID 运行，需与 library 目录的属主一致。
       PUID: "1000"
       PGID: "1000"

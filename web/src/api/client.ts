@@ -96,9 +96,9 @@ export class ApiError extends Error {
 }
 
 export type AuthStatus = {
-  initialized: boolean
   authenticated: boolean
   disabled: boolean
+  username: string
   passwordManagedByEnv: boolean
 }
 
@@ -112,13 +112,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   bad_request: "请求参数有误",
   network_error: "无法连接到服务器",
   unauthorized: "登录已失效，请重新登录",
-  invalid_credentials: "密码错误",
+  invalid_credentials: "用户名或密码错误",
   rate_limited: "尝试次数过多，请稍后再试",
   weak_password: "密码至少需要 8 个字符",
   password_too_long: "密码过长",
   password_managed: "密码由环境变量管理，请在部署配置中修改",
-  not_initialized: "尚未设置密码",
-  already_initialized: "已完成初始化",
   bad_origin: "请求来源不合法",
   author_not_found: "作者不存在",
 }
@@ -464,19 +462,11 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
   return request<AuthStatus>("/auth/status")
 }
 
-export async function login(password: string): Promise<AuthStatus> {
+export async function login(username: string, password: string): Promise<AuthStatus> {
   return request<AuthStatus>("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
-  })
-}
-
-export async function setupPassword(password: string): Promise<AuthStatus> {
-  return request<AuthStatus>("/auth/setup", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ username, password }),
   })
 }
 

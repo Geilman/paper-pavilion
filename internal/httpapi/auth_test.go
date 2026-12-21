@@ -34,27 +34,35 @@ func cookieFrom(rec *httptest.ResponseRecorder) *http.Cookie {
 	return nil
 }
 
-func TestAuthSetupLoginAndProtectedAPI(t *testing.T) {
+func TestAuthLoginAndProtectedAPI(t *testing.T) {
 	h := New(authDeps(t))
 
 	rec := doRequest(t, h, http.MethodGet, "/api/auth/status")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"initialized":false`) {
-		t.Fatalf("status before setup: %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"username":"root"`) || !strings.Contains(rec.Body.String(), `"authenticated":false`) {
+		t.Fatalf("initial status: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := doRequest(t, h, http.MethodGet, "/api/books"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("books before login: %d", rec.Code)
 	}
-
-	if rec := postJSON(h, "/api/auth/setup", `{"password":"short"}`); rec.Code != http.StatusBadRequest {
-		t.Fatalf("weak setup: %d %s", rec.Code, rec.Body.String())
+	if rec := postJSON(h, "/api/auth/setup", `{"username":"root","password":"another one"}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("setup route should be gone: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
+	for _, body := range []string{
+		`{"username":"root","password":"wrong"}`,
+		`{"username":"admin","password":"123456"}`,
+	} {
+		rec = postJSON(h, "/api/auth/login", body)
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "用户名或密码错误") {
+			t.Fatalf("bad login %s: %d %s", body, rec.Code, rec.Body.String())
+		}
+	}
+	rec = postJSON(h, "/api/auth/login", `{"username":"root","password":"123456"}`)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("setup: %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("default login: %d %s", rec.Code, rec.Body.String())
 	}
 	cookie := cookieFrom(rec)
 	if cookie == nil || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
-		t.Fatalf("setup cookie = %+v", cookie)
+		t.Fatalf("login cookie = %+v", cookie)
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/books", nil)
 	req.AddCookie(cookie)
@@ -63,24 +71,21 @@ func TestAuthSetupLoginAndProtectedAPI(t *testing.T) {
 	if authed.Code != http.StatusOK {
 		t.Fatalf("books with cookie: %d %s", authed.Code, authed.Body.String())
 	}
-
-	if rec := postJSON(h, "/api/auth/setup", `{"password":"another one"}`); rec.Code != http.StatusConflict {
-		t.Fatalf("second setup: %d", rec.Code)
-	}
-	if rec := postJSON(h, "/api/auth/login", `{"password":"wrong"}`); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("wrong login: %d", rec.Code)
-	}
-	if rec := postJSON(h, "/api/auth/login", `{"password":"correct horse"}`); rec.Code != http.StatusOK || cookieFrom(rec) == nil {
-		t.Fatalf("login: %d %s", rec.Code, rec.Body.String())
+	req = httptest.NewRequest(http.MethodGet, "/api/auth/status", nil)
+	req.AddCookie(cookie)
+	status := httptest.NewRecorder()
+	h.ServeHTTP(status, req)
+	if !strings.Contains(status.Body.String(), `"authenticated":true`) || !strings.Contains(status.Body.String(), `"username":"root"`) {
+		t.Fatalf("authed status: %s", status.Body.String())
 	}
 }
 
 func TestAuthLogoutClearsSession(t *testing.T) {
 	h := New(authDeps(t))
-	setup := postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
-	cookie := cookieFrom(setup)
+	login := postJSON(h, "/api/auth/login", `{"username":"root","password":"123456"}`)
+	cookie := cookieFrom(login)
 	if cookie == nil {
-		t.Fatal("no setup cookie")
+		t.Fatal("no login cookie")
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
 	req.AddCookie(cookie)
@@ -97,13 +102,12 @@ func TestAuthLogoutClearsSession(t *testing.T) {
 
 func TestAuthLoginRateLimit(t *testing.T) {
 	h := New(authDeps(t))
-	postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
 	for i := 0; i < loginLimit; i++ {
-		if rec := postJSON(h, "/api/auth/login", `{"password":"wrong"}`); rec.Code != http.StatusUnauthorized {
+		if rec := postJSON(h, "/api/auth/login", `{"username":"root","password":"wrong"}`); rec.Code != http.StatusUnauthorized {
 			t.Fatalf("attempt %d: %d", i, rec.Code)
 		}
 	}
-	rec := postJSON(h, "/api/auth/login", `{"password":"correct horse"}`)
+	rec := postJSON(h, "/api/auth/login", `{"username":"root","password":"123456"}`)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("rate limit: %d %s", rec.Code, rec.Body.String())
 	}
@@ -111,7 +115,7 @@ func TestAuthLoginRateLimit(t *testing.T) {
 
 func TestCheckOriginRejectsCrossSiteWrites(t *testing.T) {
 	h := New(authDeps(t))
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"x"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"username":"root","password":"x"}`))
 	req.Header.Set("Origin", "https://evil.example")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -119,7 +123,7 @@ func TestCheckOriginRejectsCrossSiteWrites(t *testing.T) {
 		t.Fatalf("bad origin: %d %s", rec.Code, rec.Body.String())
 	}
 	// Same-origin writes still reach the handler.
-	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"x"}`))
+	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"username":"root","password":"x"}`))
 	req.Header.Set("Origin", "http://example.com")
 	req.Host = "example.com"
 	rec = httptest.NewRecorder()
@@ -158,7 +162,7 @@ func TestCookiePathUsesBasePath(t *testing.T) {
 	d := authDeps(t)
 	d.Config.BasePath = "/comics"
 	h := New(d)
-	rec := postJSON(h, "/comics/api/auth/setup", `{"password":"correct horse"}`)
+	rec := postJSON(h, "/comics/api/auth/login", `{"username":"root","password":"123456"}`)
 	cookie := cookieFrom(rec)
 	if cookie == nil || cookie.Path != "/comics" {
 		t.Fatalf("cookie = %+v", cookie)
@@ -172,7 +176,7 @@ func TestAuthStatusJSON(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Disabled || body.Authenticated || body.PasswordManagedByEnv {
+	if body.Disabled || body.Authenticated || body.PasswordManagedByEnv || body.Username != "root" {
 		t.Fatalf("body = %+v", body)
 	}
 }
@@ -193,10 +197,10 @@ func requestWithCookie(h http.Handler, method, path, body string, cookie *http.C
 
 func TestChangePasswordRotatesSessions(t *testing.T) {
 	h := New(authDeps(t))
-	setup := postJSON(h, "/api/auth/setup", `{"password":"correct horse"}`)
-	old := cookieFrom(setup)
+	login := postJSON(h, "/api/auth/login", `{"username":"root","password":"123456"}`)
+	old := cookieFrom(login)
 	if old == nil {
-		t.Fatal("no setup cookie")
+		t.Fatal("no login cookie")
 	}
 	rec := requestWithCookie(h, http.MethodPost, "/api/auth/password",
 		`{"currentPassword":"wrong","newPassword":"new password"}`, old)
@@ -204,7 +208,7 @@ func TestChangePasswordRotatesSessions(t *testing.T) {
 		t.Fatalf("wrong current: %d %s", rec.Code, rec.Body.String())
 	}
 	rec = requestWithCookie(h, http.MethodPost, "/api/auth/password",
-		`{"currentPassword":"correct horse","newPassword":"new password"}`, old)
+		`{"currentPassword":"123456","newPassword":"new password"}`, old)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
 	}
@@ -218,6 +222,12 @@ func TestChangePasswordRotatesSessions(t *testing.T) {
 	if rec := requestWithCookie(h, http.MethodGet, "/api/books", "", fresh); rec.Code != http.StatusOK {
 		t.Fatalf("fresh session: %d %s", rec.Code, rec.Body.String())
 	}
+	if rec := postJSON(h, "/api/auth/login", `{"username":"root","password":"123456"}`); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("default password after change: %d", rec.Code)
+	}
+	if rec := postJSON(h, "/api/auth/login", `{"username":"root","password":"new password"}`); rec.Code != http.StatusOK {
+		t.Fatalf("new password login: %d %s", rec.Code, rec.Body.String())
+	}
 }
 
 func TestEnvPasswordTakesPrecedence(t *testing.T) {
@@ -226,17 +236,27 @@ func TestEnvPasswordTakesPrecedence(t *testing.T) {
 	h := New(d)
 
 	rec := doRequest(t, h, http.MethodGet, "/api/auth/status")
-	if !strings.Contains(rec.Body.String(), `"passwordManagedByEnv":true`) {
+	if !strings.Contains(rec.Body.String(), `"passwordManagedByEnv":true`) || !strings.Contains(rec.Body.String(), `"username":"root"`) {
 		t.Fatalf("status: %s", rec.Body.String())
 	}
-	if rec := postJSON(h, "/api/auth/setup", `{"password":"another password"}`); rec.Code != http.StatusConflict {
-		t.Fatalf("setup with env password: %d", rec.Code)
-	}
-	if rec := postJSON(h, "/api/auth/login", `{"password":"wrong"}`); rec.Code != http.StatusUnauthorized {
+	if rec := postJSON(h, "/api/auth/login", `{"username":"root","password":"wrong"}`); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("wrong env login: %d", rec.Code)
 	}
-	if rec := postJSON(h, "/api/auth/login", `{"password":"env password"}`); rec.Code != http.StatusOK || cookieFrom(rec) == nil {
+	if rec := postJSON(h, "/api/auth/login", `{"username":"admin","password":"env password"}`); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong env username: %d", rec.Code)
+	}
+	if rec := postJSON(h, "/api/auth/login", `{"username":"root","password":"env password"}`); rec.Code != http.StatusOK || cookieFrom(rec) == nil {
 		t.Fatalf("env login: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestEnvUsernameTakesPrecedence(t *testing.T) {
+	d := authDeps(t)
+	d.Config.AuthUsername = "alice"
+	d.Config.AuthPassword = "env password"
+	h := New(d)
+	if rec := postJSON(h, "/api/auth/login", `{"username":"alice","password":"env password"}`); rec.Code != http.StatusOK {
+		t.Fatalf("env username login: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

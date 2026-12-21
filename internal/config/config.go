@@ -14,6 +14,7 @@ type Config struct {
 	LibraryDir   string
 	DataDir      string
 	BasePath     string
+	AuthUsername string
 	AuthPassword string
 	AuthDisabled bool
 	ScanInterval time.Duration
@@ -29,11 +30,12 @@ func Load() (Config, error) {
 		Port:         envOr("PORT", "8080"),
 		LibraryDir:   envOr("LIBRARY_DIR", "./library"),
 		DataDir:      envOr("DATA_DIR", "./data"),
+		AuthUsername: envOr("AUTH_USERNAME", "root"),
 		AuthPassword: os.Getenv("AUTH_PASSWORD"),
 		ScanOnStart:  true,
-		// Passwordless is the default for a trusted home LAN. Setting
-		// AUTH_PASSWORD opts back in; AUTH_DISABLED can override either way.
-		AuthDisabled: true,
+		// The login page is enabled by default with the initial single
+		// account (root / 123456). Set AUTH_DISABLED=true to bypass it.
+		AuthDisabled: false,
 		PUID:         1000,
 		PGID:         1000,
 		TZ:           envOr("TZ", "Asia/Shanghai"),
@@ -70,8 +72,6 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("AUTH_DISABLED: %w", err)
 		}
 		cfg.AuthDisabled = v
-	} else if cfg.AuthPassword != "" {
-		cfg.AuthDisabled = false
 	}
 
 	if raw := strings.TrimSpace(os.Getenv("PUID")); raw != "" {

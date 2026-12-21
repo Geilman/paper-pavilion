@@ -27,7 +27,7 @@ ENV PORT=8080 \
     TZ=Asia/Shanghai \
     PUID=1000 \
     PGID=1000 \
-    AUTH_DISABLED=true \
+    AUTH_DISABLED=false \
     SCAN_ON_START=true
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD wget -qO- "http://127.0.0.1:${PORT:-8080}/healthz" || exit 1

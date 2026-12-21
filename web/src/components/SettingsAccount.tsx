@@ -78,8 +78,8 @@ export default function SettingsAccount() {
             {status?.disabled
               ? "当前部署已关闭访问认证（AUTH_DISABLED）。"
               : status?.passwordManagedByEnv
-                ? "密码由 AUTH_PASSWORD 环境变量管理。"
-                : "单用户访问。修改密码会让其他设备上的登录失效。"}
+                ? `密码由 AUTH_PASSWORD 环境变量管理。当前账户：${status.username || "root"}。`
+                : `当前账户：${status?.username || "root"}。修改密码会让其他设备上的登录失效。`}
           </p>
         </div>
         {!status?.disabled && (

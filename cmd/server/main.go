@@ -70,11 +70,11 @@ func main() {
 	log.Printf("纸间阁监听 :%s，漫画目录 %s，数据目录 %s", cfg.Port, cfg.LibraryDir, cfg.DataDir)
 	switch {
 	case cfg.AuthDisabled:
-		log.Printf("访问认证已关闭（默认）；如需密码，设置 AUTH_DISABLED=false 或 AUTH_PASSWORD")
+		log.Printf("访问认证已关闭（AUTH_DISABLED=true）")
 	case cfg.AuthPassword != "":
-		log.Printf("认证已启用（密码由 AUTH_PASSWORD 管理）")
+		log.Printf("认证已启用（账户 %s，密码由 AUTH_PASSWORD 管理）", cfg.AuthUsername)
 	default:
-		log.Printf("认证已启用；首次打开网页时设置访问密码")
+		log.Printf("认证已启用：默认账户 %s，初始密码 123456；请登录后在设置中修改", cfg.AuthUsername)
 	}
 
 	srv := &http.Server{
