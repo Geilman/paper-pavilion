@@ -220,7 +220,7 @@ export default function BookDetail() {
           </h1>
         </div>
 
-        <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-2 rounded-2xl border border-ink/15 bg-paper-deep/55 p-4 text-sm shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:grid-cols-2 sm:p-5">
+        <dl className="mt-4 grid grid-cols-1 gap-x-8 rounded-xl border border-ink/15 bg-paper-deep/55 px-4 py-1 text-xs shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:grid-cols-2 sm:px-5">
           <InfoRow
             label="作者"
             value={
@@ -277,7 +277,7 @@ export default function BookDetail() {
                   {book.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-full bg-ink/5 px-2 py-0.5 text-xs text-ink-soft ring-1 ring-ink/15"
+                      className="rounded-full bg-ink/5 px-1.5 text-xs leading-5 text-ink-soft ring-1 ring-ink/15"
                     >
                       {tag}
                     </span>
@@ -471,7 +471,7 @@ function RatingInput({
           type="button"
           disabled={disabled}
           onClick={() => onRate(star)}
-          className={`text-lg leading-none transition disabled:cursor-wait ${
+          className={`text-base leading-none transition disabled:cursor-wait ${
             star <= value ? "text-amber-500" : "text-ink-soft/30 hover:text-amber-500/70"
           }`}
           aria-label={`${star} 星`}
@@ -618,12 +618,12 @@ function InfoRow({
 }) {
   return (
     <div
-      className={`flex min-w-0 items-baseline justify-between gap-4 border-b border-ink/15 py-1.5 sm:justify-start ${
+      className={`grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-x-3 border-b border-ink/10 py-1 ${
         wide ? "sm:col-span-2" : ""
       }`}
     >
-      <dt className="w-28 shrink-0 whitespace-nowrap text-ink-soft">{label}</dt>
-      <dd className={`min-w-0 break-words ${mono ? "font-mono text-xs" : ""}`}>{value}</dd>
+      <dt className="whitespace-nowrap text-ink-soft">{label}</dt>
+      <dd className={`min-w-0 break-words ${mono ? "font-mono" : ""}`}>{value}</dd>
     </div>
   )
 }
