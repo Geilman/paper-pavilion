@@ -171,12 +171,94 @@ func (d Deps) checkOrigin(next http.Handler) http.Handler {
 			return
 		}
 		u, err := url.Parse(origin)
-		if err != nil || u.Host == "" || !strings.EqualFold(u.Host, r.Host) {
+		if err != nil || u.Host == "" || !originAllowed(r, u) {
 			writeError(w, http.StatusForbidden, "bad_origin", "请求来源无效")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// originAllowed accepts normal same-origin requests as well as requests that
+// pass through a local reverse proxy or tunnel. Such clients (for example a
+// phone tunnel forwarding 127.0.0.1 to a LAN address) may rewrite the Host
+// header while the browser still sends the loopback Origin.
+func originAllowed(r *http.Request, origin *url.URL) bool {
+	originHost, originPort := splitHostPortLoose(origin.Host)
+	if hostExactMatch(origin.Host, r.Host, origin.Scheme) {
+		return true
+	}
+	if forwarded := firstForwardedHost(r.Header.Get("X-Forwarded-Host")); forwarded != "" &&
+		hostExactMatch(origin.Host, forwarded, origin.Scheme) {
+		return true
+	}
+	if strings.EqualFold(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")), "same-origin") {
+		return true
+	}
+	reqHost, reqPort := splitHostPortLoose(r.Host)
+	if isLoopbackHost(originHost) {
+		if isLoopbackHost(reqHost) && (originPort == reqPort || originPort == "" || reqPort == "") {
+			return true
+		}
+		if isPrivateHost(reqHost) && !isLoopbackHost(reqHost) {
+			return true
+		}
+	}
+	return false
+}
+
+func firstForwardedHost(value string) string {
+	if i := strings.IndexByte(value, ','); i >= 0 {
+		value = value[:i]
+	}
+	return strings.TrimSpace(value)
+}
+
+func hostExactMatch(originHost, requestHost, scheme string) bool {
+	a, aPort := splitHostPortLoose(originHost)
+	b, bPort := splitHostPortLoose(requestHost)
+	if a == "" || b == "" || !strings.EqualFold(a, b) {
+		return false
+	}
+	if strings.EqualFold(scheme, "http") && aPort == "80" {
+		aPort = ""
+	}
+	if strings.EqualFold(scheme, "https") && aPort == "443" {
+		aPort = ""
+	}
+	if bPort == "80" && strings.EqualFold(scheme, "http") || bPort == "443" && strings.EqualFold(scheme, "https") {
+		bPort = ""
+	}
+	return aPort == bPort
+}
+
+func splitHostPortLoose(host string) (string, string) {
+	h := strings.TrimSpace(host)
+	if h == "" {
+		return "", ""
+	}
+	if name, port, err := net.SplitHostPort(h); err == nil {
+		return strings.TrimSuffix(strings.ToLower(name), "."), port
+	}
+	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+		return strings.TrimSuffix(strings.ToLower(strings.Trim(h, "[]")), "."), ""
+	}
+	return strings.TrimSuffix(strings.ToLower(h), "."), ""
+}
+
+func isLoopbackHost(host string) bool {
+	name, _ := splitHostPortLoose(host)
+	if name == "localhost" || strings.HasSuffix(name, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(name)
+	return ip != nil && ip.IsLoopback()
+}
+
+func isPrivateHost(host string) bool {
+	name, _ := splitHostPortLoose(host)
+	ip := net.ParseIP(name)
+	return ip != nil && (ip.IsPrivate() || ip.IsUnspecified())
 }
 
 func (d Deps) sessionToken(r *http.Request) string {

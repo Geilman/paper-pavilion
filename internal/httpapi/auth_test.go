@@ -271,3 +271,72 @@ func TestAuthDisabledBypassesLogin(t *testing.T) {
 		t.Fatalf("books: %d", rec.Code)
 	}
 }
+
+func TestCheckOriginAllowsProxyScenarios(t *testing.T) {
+	tests := []struct {
+		name       string
+		origin     string
+		host       string
+		forwarded  string
+		fetchSite  string
+		wantStatus int
+	}{
+		{
+			name:       "loopback origin through LAN proxy host",
+			origin:     "http://127.0.0.1:18081",
+			host:       "192.168.170.151:18081",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "loopback alias",
+			origin:     "http://127.0.0.1:18081",
+			host:       "localhost:18081",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "forwarded host",
+			origin:     "http://127.0.0.1:18081",
+			host:       "paper-pavilion:8080",
+			forwarded:  "127.0.0.1:18081",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "browser same-origin fetch metadata",
+			origin:     "http://127.0.0.1:18081",
+			host:       "paper-pavilion:8080",
+			fetchSite:  "same-origin",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "cross site still rejected",
+			origin:     "https://evil.example",
+			host:       "192.168.170.151:18081",
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "loopback different port rejected",
+			origin:     "http://127.0.0.1:9999",
+			host:       "127.0.0.1:18081",
+			wantStatus: http.StatusForbidden,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h := New(authDeps(t))
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"username":"root","password":"x"}`))
+			req.Host = tc.host
+			req.Header.Set("Origin", tc.origin)
+			if tc.forwarded != "" {
+				req.Header.Set("X-Forwarded-Host", tc.forwarded)
+			}
+			if tc.fetchSite != "" {
+				req.Header.Set("Sec-Fetch-Site", tc.fetchSite)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+		})
+	}
+}
