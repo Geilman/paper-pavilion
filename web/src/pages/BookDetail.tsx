@@ -297,7 +297,7 @@ export default function BookDetail() {
                   {regularTags.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-full bg-ink/5 px-1.5 text-xs leading-5 text-ink-soft ring-1 ring-ink/15"
+                      className="rounded-full bg-ink/5 px-2 py-0.5 text-xs leading-5 text-ink-soft ring-1 ring-ink/15"
                     >
                       {tag}
                     </span>
