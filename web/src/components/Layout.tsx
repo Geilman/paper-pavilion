@@ -83,11 +83,17 @@ export default function Layout() {
         }}
       />
       <div className="relative z-10 mx-auto w-full max-w-[1380px] px-4 pb-14 pt-5 sm:px-8 sm:pb-[72px] sm:pt-11">
-        <header className="relative z-20 mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mb-6 sm:gap-x-6 sm:gap-y-4">
+        <header
+          className={`relative z-20 mb-5 flex items-center justify-between ${
+            isHome
+              ? "flex-wrap gap-x-4 gap-y-3"
+              : "flex-nowrap gap-2"
+          } sm:mb-6 sm:flex-wrap sm:gap-x-6 sm:gap-y-4`}
+        >
           {isBookDetail || isAuthorPage ? (
             <nav
               aria-label="面包屑"
-              className="flex min-w-0 items-center gap-2 text-[20.25px] text-ink-soft"
+              className="flex min-w-0 flex-1 items-center gap-2 text-[20.25px] text-ink-soft"
             >
               <button
                 type="button"
@@ -104,7 +110,7 @@ export default function Layout() {
                   {detailBook ? (
                     <Link
                       to={authorPath(detailBook.author)}
-                      className="max-w-[32vw] truncate transition hover:text-ink hover:underline sm:max-w-[220px]"
+                      className="max-w-[42vw] truncate transition hover:text-ink hover:underline sm:max-w-[220px]"
                     >
                       {formatAuthorName(detailBook.author || "未知作者")}
                     </Link>
@@ -115,7 +121,7 @@ export default function Layout() {
                     /
                   </span>
                   <span
-                    className="min-w-0 truncate font-semibold text-ink"
+                    className="hidden min-w-0 truncate font-semibold text-ink sm:inline"
                     aria-current="page"
                   >
                     {detailBook ? detailBook.title : "…"}

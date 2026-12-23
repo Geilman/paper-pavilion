@@ -634,7 +634,7 @@ export default function AllBooks() {
           </button>
         </div>
 
-        <div className="order-2 flex w-full items-center gap-2 sm:hidden">
+        <div className="order-2 flex shrink-0 items-center gap-2 sm:hidden">
           <button
             type="button"
             onClick={() => setMobileFiltersOpen((open) => !open)}
@@ -684,7 +684,7 @@ export default function AllBooks() {
           )}
         </div>
 
-        <div className="relative order-1 ml-auto flex w-full items-center sm:order-none sm:w-[220px] sm:shrink-0">
+        <div className="relative order-1 flex min-w-0 flex-1 items-center sm:order-none sm:w-[220px] sm:flex-none sm:shrink-0">
           <svg
             viewBox="0 0 24 24"
             className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-ink-soft/70"
