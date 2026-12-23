@@ -231,7 +231,7 @@ export default function BookDetail() {
           </h1>
         </div>
 
-        <div className="mt-5 overflow-hidden rounded-xl border border-ink/10 bg-paper-deep shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)]">
+        <div className="mt-5 overflow-hidden rounded-xl border border-ink/10 bg-paper-deep font-sans shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)]">
         <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-px bg-ink/10 text-xs sm:grid-cols-[6rem_minmax(0,1fr)_6rem_minmax(0,1fr)]">
           <InfoRow
             label="作者"
@@ -279,7 +279,6 @@ export default function BookDetail() {
                 </span>
               </span>
             }
-            mono
           />
           <InfoRow
             label="标签"
@@ -640,12 +639,10 @@ function PageThumb({
 function InfoRow({
   label,
   value,
-  mono = false,
   wide = false,
 }: {
   label: string
   value: ReactNode
-  mono?: boolean
   wide?: boolean
 }) {
   return (
@@ -655,8 +652,8 @@ function InfoRow({
       </dt>
       <dd
         className={`min-w-0 break-words bg-paper-deep px-4 py-2 leading-6 ${
-          mono ? "font-mono" : ""
-        } ${wide ? "sm:col-span-3" : ""}`}
+          wide ? "sm:col-span-3" : ""
+        }`}
       >
         {value}
       </dd>

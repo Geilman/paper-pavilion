@@ -405,7 +405,7 @@ function TrashRow({
             {label}
           </h3>
           <p className="mt-0.5 truncate text-xs text-ink-soft">{formatAuthorName(book.author || "未知作者")}</p>
-          <p className="mt-1 break-all font-mono text-[16.5px] text-ink-soft/80">{book.filename}</p>
+          <p className="mt-1 break-all text-[16.5px] text-ink-soft/80">{book.filename}</p>
           <p className="mt-1 text-[16.5px] tabular-nums text-ink-soft/70 sm:hidden">
             {formatBytes(book.size)} · {formatDateTime(item.deletedAt)} 删除
           </p>

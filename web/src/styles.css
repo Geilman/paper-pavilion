@@ -67,6 +67,13 @@
     text-rendering: optimizeLegibility;
   }
 
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
+  }
+
   body::before {
     --grid-line: color-mix(in srgb, var(--color-grid) 55%, transparent);
     content: "";
