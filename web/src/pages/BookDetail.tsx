@@ -200,6 +200,17 @@ export default function BookDetail() {
   if (!book) return <DetailError message="漫画详情加载失败" />
 
   const title = book.title || book.filename
+  const pinnedTags = [
+    ...(book.uncensored
+      ? [{ label: "无修正", className: "bg-red-600 text-white" }]
+      : []),
+    ...(book.language
+      ? [{ label: languageLabel(book.language), className: "bg-seal text-[#0e0e10]" }]
+      : []),
+  ]
+  const pinnedLabels = new Set(pinnedTags.map((tag) => tag.label))
+  const regularTags = book.tags.filter((tag) => !pinnedLabels.has(tag))
+  const hasDisplayTags = pinnedTags.length > 0 || regularTags.length > 0
 
   const goToThumbPage = (next: number) => {
     thumbPaging.setPage(next)
@@ -220,7 +231,7 @@ export default function BookDetail() {
           </h1>
         </div>
 
-        <div className="mt-5 overflow-hidden rounded-xl border border-ink/10 bg-paper-deep/40 shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="mt-5 overflow-hidden rounded-xl border border-ink/10 bg-paper-deep shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)]">
         <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-px bg-ink/10 text-xs sm:grid-cols-[6rem_minmax(0,1fr)_6rem_minmax(0,1fr)]">
           <InfoRow
             label="作者"
@@ -249,23 +260,24 @@ export default function BookDetail() {
             }
           />
           <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
-          <InfoRow label="语言" value={languageLabel(book.language)} />
-          <InfoRow label="无修正" value={book.uncensored ? "是" : "否"} />
           <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
-          <InfoRow label="更新时间" value={formatDate(book.mtime)} />
-          <InfoRow label="文件大小" value={formatBytes(book.size)} />
           <InfoRow
             label="文件名称"
             wide
             value={
-              <a
-                href={downloadUrl(bookId)}
-                download
-                title="下载原始文件"
-                className="underline decoration-ink/25 underline-offset-2 transition hover:text-seal hover:decoration-seal/50"
-              >
-                {book.filename}
-              </a>
+              <span>
+                <a
+                  href={downloadUrl(bookId)}
+                  download
+                  title="下载原始文件"
+                  className="underline decoration-ink/25 underline-offset-2 transition hover:text-seal hover:decoration-seal/50"
+                >
+                  {book.filename}
+                </a>
+                <span className="ml-2 whitespace-nowrap text-ink-soft">
+                  {formatBytes(book.size)}
+                </span>
+              </span>
             }
             mono
           />
@@ -273,9 +285,17 @@ export default function BookDetail() {
             label="标签"
             wide
             value={
-              book.tags.length > 0 ? (
+              hasDisplayTags ? (
                 <span className="flex flex-wrap gap-1.5">
-                  {book.tags.map((tag) => (
+                  {pinnedTags.map((tag) => (
+                    <span
+                      key={`pinned-${tag.label}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium leading-5 ${tag.className}`}
+                    >
+                      {tag.label}
+                    </span>
+                  ))}
+                  {regularTags.map((tag) => (
                     <span
                       key={tag}
                       className="rounded-full bg-ink/5 px-1.5 text-xs leading-5 text-ink-soft ring-1 ring-ink/15"
@@ -630,11 +650,11 @@ function InfoRow({
 }) {
   return (
     <>
-      <dt className="whitespace-nowrap bg-paper-deep/60 px-4 py-2 leading-6 text-ink-soft">
+      <dt className="whitespace-nowrap bg-[#262627] px-4 py-2 leading-6 text-ink-soft">
         {label}
       </dt>
       <dd
-        className={`min-w-0 break-words bg-paper-deep/45 px-4 py-2 leading-6 ${
+        className={`min-w-0 break-words bg-paper-deep px-4 py-2 leading-6 ${
           mono ? "font-mono" : ""
         } ${wide ? "sm:col-span-3" : ""}`}
       >
