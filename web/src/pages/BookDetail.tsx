@@ -220,7 +220,7 @@ export default function BookDetail() {
           </h1>
         </div>
 
-        <dl className="mt-4 grid grid-cols-1 gap-x-8 rounded-xl border border-ink/15 bg-paper-deep/55 px-4 py-1 text-xs shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:grid-cols-2 sm:px-5">
+        <dl className="mt-4 grid grid-cols-[5rem_minmax(0,1fr)] gap-px overflow-hidden rounded-lg border border-ink/20 bg-ink/20 text-xs shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
           <InfoRow
             label="作者"
             value={
@@ -288,9 +288,19 @@ export default function BookDetail() {
               )
             }
           />
-          {book.series && <InfoRow label="系列" value={book.series} />}
-          {book.volume && <InfoRow label="卷号" value={book.volume} />}
-          {book.note && <InfoRow label="备注" value={book.note} />}
+          {book.series && book.volume ? (
+            <>
+              <InfoRow label="系列" value={book.series} />
+              <InfoRow label="卷号" value={book.volume} />
+            </>
+          ) : book.series || book.volume ? (
+            <InfoRow
+              label={book.series ? "系列" : "卷号"}
+              value={book.series || book.volume}
+              wide
+            />
+          ) : null}
+          {book.note && <InfoRow label="备注" value={book.note} wide />}
         </dl>
         {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
 
@@ -617,14 +627,18 @@ function InfoRow({
   wide?: boolean
 }) {
   return (
-    <div
-      className={`grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-x-3 border-b border-ink/10 py-1 ${
-        wide ? "sm:col-span-2" : ""
-      }`}
-    >
-      <dt className="whitespace-nowrap text-ink-soft">{label}</dt>
-      <dd className={`min-w-0 break-words ${mono ? "font-mono" : ""}`}>{value}</dd>
-    </div>
+    <>
+      <dt className="whitespace-nowrap bg-[#262627] px-3 py-1 leading-6 text-ink-soft">
+        {label}
+      </dt>
+      <dd
+        className={`min-w-0 break-words bg-paper-deep px-3 py-1 leading-6 ${
+          mono ? "font-mono" : ""
+        } ${wide ? "sm:col-span-3" : ""}`}
+      >
+        {value}
+      </dd>
+    </>
   )
 }
 
