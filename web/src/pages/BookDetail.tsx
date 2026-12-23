@@ -259,12 +259,11 @@ export default function BookDetail() {
               </span>
             }
           />
-          <InfoRow label="英文标题" value={book.englishTitle || "未填写"} stacked />
+          <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
           <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
           <InfoRow
             label="文件名称"
             wide
-            stacked
             value={
               <span>
                 <a
@@ -284,7 +283,6 @@ export default function BookDetail() {
           <InfoRow
             label="标签"
             wide
-            stacked
             value={
               hasDisplayTags ? (
                 <span className="flex flex-wrap gap-1.5">
@@ -322,7 +320,7 @@ export default function BookDetail() {
               wide
             />
           ) : null}
-          {book.note && <InfoRow label="备注" value={book.note} wide stacked />}
+          {book.note && <InfoRow label="备注" value={book.note} wide />}
         </dl>
         </div>
         {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
@@ -642,28 +640,20 @@ function InfoRow({
   label,
   value,
   wide = false,
-  stacked = false,
 }: {
   label: string
   value: ReactNode
   wide?: boolean
-  stacked?: boolean
 }) {
   return (
     <>
-      <dt
-        className={`whitespace-nowrap bg-[#262627] text-ink-soft ${
-          stacked
-            ? "col-span-2 px-3 py-1 leading-5 sm:col-span-1 sm:px-4 sm:py-2 sm:leading-6"
-            : "px-3 py-1.5 leading-6 sm:px-4 sm:py-2"
-        }`}
-      >
+      <dt className="whitespace-nowrap bg-[#262627] px-3 py-1.5 leading-6 text-ink-soft sm:px-4 sm:py-2">
         {label}
       </dt>
       <dd
         className={`min-w-0 break-words bg-paper-deep px-3 py-1.5 leading-6 sm:px-4 sm:py-2 ${
-          stacked ? "col-span-2 sm:col-span-1" : ""
-        } ${wide ? "sm:col-span-3" : ""}`}
+          wide ? "sm:col-span-3" : ""
+        }`}
       >
         {value}
       </dd>
