@@ -12,7 +12,7 @@ import type { BooksOutletContext } from "../lib/layout"
 import { authorPath, formatAuthorName } from "../lib/authors"
 
 const VIEW_BUTTON =
-  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[18.75px] transition"
+  "inline-flex items-center gap-[3px] rounded-full px-[6px] py-[3px] text-[9.375px] transition sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-[18.75px]"
 const VIEW_BUTTON_ACTIVE = "bg-white text-ink shadow-sm dark:bg-white/10"
 const VIEW_BUTTON_IDLE = "text-ink-soft hover:text-ink"
 
@@ -181,7 +181,7 @@ export default function Layout() {
           >
             {isHome && (
               <div
-                className="col-span-2 row-start-2 inline-flex w-fit items-center rounded-full border border-ink/15 bg-paper-deep p-[3px] sm:col-auto sm:row-auto"
+                className="col-span-2 row-start-2 inline-flex w-fit items-center justify-self-center rounded-full border border-ink/15 bg-paper-deep p-[1.5px] sm:col-auto sm:row-auto sm:p-[3px]"
                 role="group"
                 aria-label="视图切换"
               >
@@ -294,7 +294,7 @@ function ViewButton({
     >
       <svg
         viewBox="0 0 24 24"
-        className="h-3.5 w-3.5"
+        className="h-[7px] w-[7px] sm:h-3.5 sm:w-3.5"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
