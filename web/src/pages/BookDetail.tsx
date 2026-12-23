@@ -220,7 +220,8 @@ export default function BookDetail() {
           </h1>
         </div>
 
-        <dl className="mt-4 grid grid-cols-[5rem_minmax(0,1fr)] gap-px overflow-hidden rounded-lg border border-ink/20 bg-ink/20 text-xs shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
+        <div className="mt-5 overflow-hidden rounded-xl border border-ink/10 bg-paper-deep/40 shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-px bg-ink/10 text-xs sm:grid-cols-[6rem_minmax(0,1fr)_6rem_minmax(0,1fr)]">
           <InfoRow
             label="作者"
             value={
@@ -302,6 +303,7 @@ export default function BookDetail() {
           ) : null}
           {book.note && <InfoRow label="备注" value={book.note} wide />}
         </dl>
+        </div>
         {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
 
       </section>
@@ -628,11 +630,11 @@ function InfoRow({
 }) {
   return (
     <>
-      <dt className="whitespace-nowrap bg-[#262627] px-3 py-1 leading-6 text-ink-soft">
+      <dt className="whitespace-nowrap bg-paper-deep/60 px-4 py-2 leading-6 text-ink-soft">
         {label}
       </dt>
       <dd
-        className={`min-w-0 break-words bg-paper-deep px-3 py-1 leading-6 ${
+        className={`min-w-0 break-words bg-paper-deep/45 px-4 py-2 leading-6 ${
           mono ? "font-mono" : ""
         } ${wide ? "sm:col-span-3" : ""}`}
       >
