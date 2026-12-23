@@ -5,6 +5,11 @@ export type ReadingDirection = "rtl" | "ltr"
 
 export type BookLanguage = "" | "zh" | "en" | "ja"
 
+export type ReaderSettings = {
+  direction: ReadingDirection
+  doublePageCoverSingle: boolean
+}
+
 export type Book = {
   id: number
   filename: string
@@ -414,6 +419,18 @@ export async function setDirection(bookId: number, direction: ReadingDirection):
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ direction }),
+  })
+}
+
+export async function fetchReaderSettings(): Promise<ReaderSettings> {
+  return request<ReaderSettings>("/settings/reader")
+}
+
+export async function updateReaderSettings(patch: Partial<ReaderSettings>): Promise<ReaderSettings> {
+  return request<ReaderSettings>("/settings/reader", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
   })
 }
 

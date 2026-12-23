@@ -23,15 +23,24 @@ import {
   spreadPages,
   type FitMode,
 } from "../lib/reader"
+import {
+  readReaderFit,
+  readReaderLayout,
+  readReaderScrollFit,
+  saveReaderFit,
+  saveReaderLayout,
+  saveReaderScrollFit,
+  type ReaderFit,
+  type ReaderLayout,
+  type ReaderScrollFit,
+} from "../lib/prefs"
 
 const MIN_ZOOM = 1
 const MAX_ZOOM = 4
 const SAVE_DELAY_MS = 900
-const LAYOUT_KEY = "paper-pavilion:reader-layout"
-const SCROLL_FIT_KEY = "paper-pavilion:scroll-fit"
 
-type LayoutMode = "single" | "double" | "scroll"
-type ScrollFit = "width" | "height" | "page"
+type LayoutMode = Exclude<ReaderLayout, "auto">
+type ScrollFit = ReaderScrollFit
 
 const SCROLL_FIT_LABELS: Record<ScrollFit, string> = {
   width: "适宽",
@@ -39,25 +48,9 @@ const SCROLL_FIT_LABELS: Record<ScrollFit, string> = {
   page: "整页",
 }
 
-function initialScrollFit(): ScrollFit {
-  if (typeof window === "undefined") return "width"
-  try {
-    const saved = window.localStorage.getItem(SCROLL_FIT_KEY)
-    if (saved === "width" || saved === "height" || saved === "page") return saved
-  } catch {
-    // localStorage may be unavailable in private mode.
-  }
-  return "width"
-}
-
-function initialLayout(): LayoutMode {
+function resolveLayout(prefer: ReaderLayout): LayoutMode {
+  if (prefer !== "auto") return prefer
   if (typeof window === "undefined") return "single"
-  try {
-    const saved = window.localStorage.getItem(LAYOUT_KEY)
-    if (saved === "single" || saved === "double" || saved === "scroll") return saved
-  } catch {
-    // localStorage may be unavailable in private mode.
-  }
   return window.matchMedia("(min-width: 768px)").matches ? "double" : "single"
 }
 
@@ -121,10 +114,11 @@ export default function Reader() {
   })
   const [page, setPage] = useState(0)
   const [ready, setReady] = useState(false)
-  const [layout, setLayout] = useState<LayoutMode>(initialLayout)
+  const [layoutPreference, setLayoutPreference] = useState<ReaderLayout>(readReaderLayout)
+  const [layout, setLayout] = useState<LayoutMode>(() => resolveLayout(readReaderLayout()))
   const [direction, setReadingDirection] = useState<ReadingDirection>("ltr")
-  const [fit, setFit] = useState<FitMode>("page")
-  const [scrollFit, setScrollFit] = useState<ScrollFit>(initialScrollFit)
+  const [fit, setFit] = useState<FitMode>(readReaderFit)
+  const [scrollFit, setScrollFit] = useState<ScrollFit>(readReaderScrollFit)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [chrome, setChrome] = useState(true)
@@ -134,7 +128,6 @@ export default function Reader() {
 
   const initialized = useRef(false)
   const directionTouched = useRef(false)
-  const layoutTouched = useRef(false)
   const latestPage = useRef({ page: 0, name: "" })
   const stageRef = useRef<HTMLDivElement | null>(null)
   const displayRef = useRef<HTMLDivElement | null>(null)
@@ -180,27 +173,11 @@ export default function Reader() {
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)")
     const onChange = (event: MediaQueryListEvent) => {
-      if (!layoutTouched.current) setLayout(event.matches ? "double" : "single")
+      if (layoutPreference === "auto") setLayout(event.matches ? "double" : "single")
     }
     media.addEventListener("change", onChange)
     return () => media.removeEventListener("change", onChange)
-  }, [])
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(LAYOUT_KEY, layout)
-    } catch {
-      // Ignore storage failures; the layout still works for this session.
-    }
-  }, [layout])
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(SCROLL_FIT_KEY, scrollFit)
-    } catch {
-      // Ignore storage failures; the fit still works for this session.
-    }
-  }, [scrollFit])
+  }, [layoutPreference])
 
   useEffect(() => {
     if (!bookQuery.data) return
@@ -365,18 +342,27 @@ export default function Reader() {
   }
 
   const chooseLayout = (next: LayoutMode) => {
-    layoutTouched.current = true
+    setLayoutPreference(next)
     setLayout(next)
+    saveReaderLayout(next)
   }
 
   const toggleDouble = () => {
-    layoutTouched.current = true
-    setLayout((current) => (current === "double" ? "single" : "double"))
+    chooseLayout(layout === "double" ? "single" : "double")
   }
 
   const toggleScroll = () => {
-    layoutTouched.current = true
-    setLayout((current) => (current === "scroll" ? "single" : "scroll"))
+    chooseLayout(layout === "scroll" ? "single" : "scroll")
+  }
+
+  const changeFit = (next: ReaderFit) => {
+    setFit(next)
+    saveReaderFit(next)
+  }
+
+  const changeScrollFit = (next: ScrollFit) => {
+    setScrollFit(next)
+    saveReaderScrollFit(next)
   }
 
   const toggleFullscreen = async () => {
@@ -822,10 +808,15 @@ export default function Reader() {
         <div className="mx-auto flex max-w-4xl flex-nowrap items-center justify-center gap-0.5 text-sm">
           {!scrollMode && (
             <>
-              <ToolButton label="上一页" hint="←" onClick={goPrev} disabled={spread[0] === 0} />
+              <ToolButton
+                label="上一页"
+                hint={direction === "rtl" ? "→" : "←"}
+                onClick={goPrev}
+                disabled={spread[0] === 0}
+              />
               <ToolButton
                 label="下一页"
-                hint="→"
+                hint={direction === "rtl" ? "←" : "→"}
                 onClick={goNext}
                 disabled={spread[spread.length - 1] >= total - 1}
               />
@@ -887,7 +878,7 @@ export default function Reader() {
                           key={value}
                           label={SCROLL_FIT_LABELS[value]}
                           active={scrollFit === value}
-                          onClick={() => setScrollFit(value)}
+                          onClick={() => changeScrollFit(value)}
                         />
                       ))
                     : (Object.keys(FIT_LABELS) as FitMode[]).map((value) => (
@@ -895,7 +886,7 @@ export default function Reader() {
                           key={value}
                           label={FIT_LABELS[value]}
                           active={fit === value}
-                          onClick={() => setFit(value)}
+                          onClick={() => changeFit(value)}
                         />
                       ))}
                 </div>

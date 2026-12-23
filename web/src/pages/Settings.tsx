@@ -3,10 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ApiError,
   deleteTrash,
+  fetchReaderSettings,
   fetchScanStatus,
   fetchTrash,
   restoreTrash,
   triggerScan,
+  updateReaderSettings,
+  type ReaderSettings,
+  type ReadingDirection,
   type ScanState,
   type TrashItem,
 } from "../api/client"
@@ -15,7 +19,20 @@ import SettingsAccount from "../components/SettingsAccount"
 import SettingsTags from "../components/SettingsTags"
 import { formatAuthorName } from "../lib/authors"
 import { formatBytes, formatDateTime, gradientFor, initialOf } from "../lib/utils"
-import { readLibraryPaging, saveLibraryPaging, type LibraryPaging } from "../lib/prefs"
+import {
+  readLibraryPaging,
+  readReaderFit,
+  readReaderLayout,
+  readReaderScrollFit,
+  saveLibraryPaging,
+  saveReaderFit,
+  saveReaderLayout,
+  saveReaderScrollFit,
+  type LibraryPaging,
+  type ReaderFit,
+  type ReaderLayout,
+  type ReaderScrollFit,
+} from "../lib/prefs"
 
 const STATE_LABEL: Record<ScanState, string> = {
   idle: "空闲",
@@ -46,6 +63,47 @@ const LIBRARY_PAGING_OPTIONS: {
   { value: "paged", label: "翻页切换", hint: "使用书库、页面缩略图与作者作品底部的翻页按钮" },
 ]
 
+const READER_LAYOUT_OPTIONS: {
+  value: ReaderLayout
+  label: string
+  hint: string
+}[] = [
+  { value: "auto", label: "自动", hint: "桌面使用双页，手机使用单页" },
+  { value: "single", label: "单页", hint: "每次显示一页" },
+  { value: "double", label: "双页", hint: "并排显示两页，可使用左右翻页方向" },
+  { value: "scroll", label: "单页滚动", hint: "纵向连续滚动阅读" },
+]
+
+const READER_DIRECTION_OPTIONS: {
+  value: ReadingDirection
+  label: string
+  hint: string
+}[] = [
+  { value: "ltr", label: "从左向右", hint: "适合中文、英文漫画" },
+  { value: "rtl", label: "从右向左", hint: "适合日式漫画，翻页方向同步调整" },
+]
+
+const READER_FIT_OPTIONS: {
+  value: ReaderFit
+  label: string
+  hint: string
+}[] = [
+  { value: "page", label: "整页", hint: "完整显示在一屏内" },
+  { value: "width", label: "适宽", hint: "铺满可用宽度" },
+  { value: "height", label: "适高", hint: "按屏幕高度缩放" },
+  { value: "original", label: "原始", hint: "不缩放，可拖动查看" },
+]
+
+const READER_SCROLL_FIT_OPTIONS: {
+  value: ReaderScrollFit
+  label: string
+  hint: string
+}[] = [
+  { value: "width", label: "适宽", hint: "页面铺满阅读区域宽度" },
+  { value: "height", label: "适高", hint: "每页按屏幕高度缩放" },
+  { value: "page", label: "整页", hint: "每页完整显示在一屏内" },
+]
+
 export default function Settings() {
   const queryClient = useQueryClient()
   const scanQuery = useQuery({
@@ -64,6 +122,41 @@ export default function Settings() {
   const changePaging = (next: LibraryPaging) => {
     setPaging(next)
     saveLibraryPaging(next)
+  }
+
+  const readerSettingsQuery = useQuery({
+    queryKey: ["reader-settings"],
+    queryFn: fetchReaderSettings,
+    refetchOnMount: "always",
+  })
+  const readerSettingsMutation = useMutation({
+    mutationFn: (patch: Partial<ReaderSettings>) => updateReaderSettings(patch),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["reader-settings"], data)
+      void queryClient.invalidateQueries({ queryKey: ["books"] })
+      void queryClient.invalidateQueries({ queryKey: ["book"] })
+      void queryClient.invalidateQueries({ queryKey: ["continue"] })
+      void queryClient.invalidateQueries({ queryKey: ["history"] })
+    },
+  })
+  const [readerLayout, setReaderLayout] = useState<ReaderLayout>(readReaderLayout)
+  const [readerFit, setReaderFit] = useState<ReaderFit>(readReaderFit)
+  const [readerScrollFit, setReaderScrollFit] = useState<ReaderScrollFit>(readReaderScrollFit)
+  const changeReaderLayout = (next: ReaderLayout) => {
+    setReaderLayout(next)
+    saveReaderLayout(next)
+  }
+  const changeReaderFit = (next: ReaderFit) => {
+    setReaderFit(next)
+    saveReaderFit(next)
+  }
+  const changeReaderScrollFit = (next: ReaderScrollFit) => {
+    setReaderScrollFit(next)
+    saveReaderScrollFit(next)
+  }
+  const readerSettings = readerSettingsQuery.data
+  const updateReaderDefaults = (patch: Partial<ReaderSettings>) => {
+    readerSettingsMutation.mutate(patch)
   }
 
   const scanMutation = useMutation({ mutationFn: triggerScan })
@@ -289,6 +382,204 @@ export default function Settings() {
               </button>
             )
           })}
+        </div>
+      </section>
+
+      <section
+        id="settings-reader"
+        aria-labelledby="reader-heading"
+        className="scroll-mt-20 rounded-2xl border border-ink/15 bg-paper-deep p-4 sm:p-6"
+      >
+        <div>
+          <h2 id="reader-heading" className="font-serif text-lg font-semibold">
+            阅读设置
+          </h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            设置打开漫画时的默认阅览模式、翻页方向与页面适配；阅读器内的切换会记住最近选择。
+          </p>
+        </div>
+
+        <div className="mt-5 space-y-5">
+          <div>
+            <p className="text-sm font-medium">默认阅览模式</p>
+            <div role="radiogroup" aria-label="默认阅览模式" className="mt-2 grid gap-2 sm:grid-cols-2">
+              {READER_LAYOUT_OPTIONS.map((option) => {
+                const active = readerLayout === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => changeReaderLayout(option.value)}
+                    className={`flex flex-col items-start rounded-xl border px-4 py-3 text-left transition ${
+                      active
+                        ? "border-seal bg-seal/10 text-ink"
+                        : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <span
+                        aria-hidden="true"
+                        className={`grid h-4 w-4 place-items-center rounded-full border ${
+                          active ? "border-seal" : "border-ink/30"
+                        }`}
+                      >
+                        {active && <span className="h-2 w-2 rounded-full bg-seal" />}
+                      </span>
+                      {option.label}
+                    </span>
+                    <span className="mt-1 text-xs text-ink-soft">{option.hint}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-sm font-medium">默认翻页方向</p>
+            <p className="mt-0.5 text-xs text-ink-soft">
+              单页与双页模式下的左右翻页方向；单本在阅读器中切换的方向会作为该书单独设置优先使用。
+            </p>
+            {readerSettingsQuery.isError ? (
+              <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-ink/20 px-4 py-3 text-xs text-ink-soft">
+                <span>{messageOf(readerSettingsQuery.error, "阅读设置读取失败")}</span>
+                <button
+                  type="button"
+                  onClick={() => void readerSettingsQuery.refetch()}
+                  className="rounded-full border border-ink/20 px-3 py-1 text-xs transition hover:bg-ink/5"
+                >
+                  重试
+                </button>
+              </div>
+            ) : (
+              <div
+                role="radiogroup"
+                aria-label="默认翻页方向"
+                className="mt-2 grid gap-2 sm:grid-cols-2"
+              >
+                {READER_DIRECTION_OPTIONS.map((option) => {
+                  const active = (readerSettings?.direction ?? "ltr") === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      disabled={!readerSettings || readerSettingsMutation.isPending}
+                      onClick={() => updateReaderDefaults({ direction: option.value })}
+                      className={`flex flex-col items-start rounded-xl border px-4 py-3 text-left transition disabled:cursor-wait disabled:opacity-60 ${
+                        active
+                          ? "border-seal bg-seal/10 text-ink"
+                          : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        <span
+                          aria-hidden="true"
+                          className={`grid h-4 w-4 place-items-center rounded-full border ${
+                            active ? "border-seal" : "border-ink/30"
+                          }`}
+                        >
+                          {active && <span className="h-2 w-2 rounded-full bg-seal" />}
+                        </span>
+                        {option.label}
+                      </span>
+                      <span className="mt-1 text-xs text-ink-soft">{option.hint}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            {readerSettingsMutation.isError && (
+              <p className="mt-2 text-xs text-seal">
+                {messageOf(readerSettingsMutation.error, "阅读设置保存失败")}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/15 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium">双页封面单独显示</p>
+              <p className="mt-0.5 text-xs text-ink-soft">
+                开启时封面单独一页，之后两页一组；关闭时从第一页起两页一组。
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={readerSettings?.doublePageCoverSingle ?? true}
+              aria-label="双页封面单独显示"
+              disabled={!readerSettings || readerSettingsMutation.isPending}
+              onClick={() =>
+                updateReaderDefaults({
+                  doublePageCoverSingle: !(readerSettings?.doublePageCoverSingle ?? true),
+                })
+              }
+              className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:cursor-wait disabled:opacity-60 ${
+                (readerSettings?.doublePageCoverSingle ?? true) ? "bg-seal" : "bg-ink/20"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  (readerSettings?.doublePageCoverSingle ?? true) ? "left-6" : "left-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div>
+            <p className="text-sm font-medium">默认页面适配（单页 / 双页）</p>
+            <div role="radiogroup" aria-label="默认页面适配" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {READER_FIT_OPTIONS.map((option) => {
+                const active = readerFit === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    title={option.hint}
+                    onClick={() => changeReaderFit(option.value)}
+                    className={`rounded-full border px-3 py-2 text-sm transition ${
+                      active
+                        ? "border-seal bg-seal/10 text-ink"
+                        : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-sm font-medium">默认滚动适配（单页滚动）</p>
+            <div role="radiogroup" aria-label="默认滚动适配" className="mt-2 grid grid-cols-3 gap-2">
+              {READER_SCROLL_FIT_OPTIONS.map((option) => {
+                const active = readerScrollFit === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    title={option.hint}
+                    onClick={() => changeReaderScrollFit(option.value)}
+                    className={`rounded-full border px-3 py-2 text-sm transition ${
+                      active
+                        ? "border-seal bg-seal/10 text-ink"
+                        : "border-ink/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
       </section>
 

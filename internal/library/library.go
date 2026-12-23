@@ -53,8 +53,9 @@ type AuthorInfo struct {
 
 // Defaults holds library-wide defaults stored in YAML.
 type Defaults struct {
-	ReadingDirection string         `yaml:"reading_direction,omitempty"`
-	Extra            map[string]any `yaml:",inline"`
+	ReadingDirection      string         `yaml:"reading_direction,omitempty"`
+	DoublePageCoverSingle *bool          `yaml:"double_page_cover_single,omitempty"`
+	Extra                 map[string]any `yaml:",inline"`
 }
 
 // Data is the in-memory form of library.yaml.
@@ -329,18 +330,25 @@ func (l *Library) RenameBook(oldName, newName string) error {
 	return l.writeLocked()
 }
 
-// SetDefaultDirection sets the library-wide reading direction.
-func (l *Library) SetDefaultDirection(dir string) error {
-	if !validDirection(dir) {
-		return fmt.Errorf("阅读方向必须是 rtl 或 ltr")
-	}
+// UpdateDefaults mutates the library-wide defaults and atomically writes the file.
+func (l *Library) UpdateDefaults(mutate func(*Defaults)) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if err := l.loadLocked(); err != nil {
 		return err
 	}
-	l.data.Defaults.ReadingDirection = dir
+	mutate(&l.data.Defaults)
 	return l.writeLocked()
+}
+
+// SetDefaultDirection sets the library-wide reading direction.
+func (l *Library) SetDefaultDirection(dir string) error {
+	if !validDirection(dir) {
+		return fmt.Errorf("阅读方向必须是 rtl 或 ltr")
+	}
+	return l.UpdateDefaults(func(d *Defaults) {
+		d.ReadingDirection = dir
+	})
 }
 
 func validDirection(dir string) bool { return dir == "rtl" || dir == "ltr" }
@@ -508,6 +516,9 @@ func Resolve(b model.Book, d Data) Resolved {
 	}
 
 	doubleCoverSingle := true
+	if d.Defaults.DoublePageCoverSingle != nil {
+		doubleCoverSingle = *d.Defaults.DoublePageCoverSingle
+	}
 	if meta.DoublePageCoverSingle != nil {
 		doubleCoverSingle = *meta.DoublePageCoverSingle
 	}
@@ -588,6 +599,10 @@ func cloneData(d Data) Data {
 
 func cloneDefaults(d Defaults) Defaults {
 	out := Defaults{ReadingDirection: d.ReadingDirection, Extra: cloneAnyMap(d.Extra)}
+	if d.DoublePageCoverSingle != nil {
+		v := *d.DoublePageCoverSingle
+		out.DoublePageCoverSingle = &v
+	}
 	return out
 }
 

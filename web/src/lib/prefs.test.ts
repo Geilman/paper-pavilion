@@ -5,21 +5,33 @@ import {
   GROUP_CARD_COLS_KEY,
   LIBRARY_COLS_KEY,
   LIBRARY_PAGING_KEY,
+  READER_FIT_KEY,
+  READER_LAYOUT_KEY,
+  READER_SCROLL_FIT_KEY,
   THUMB_COLS_KEY,
   parseAllBooksView,
   parseGroupCardCols,
   parseLibraryCols,
   parseLibraryPaging,
+  parseReaderFit,
+  parseReaderLayout,
+  parseReaderScrollFit,
   parseThumbCols,
   readAllBooksView,
   readGroupCardCols,
   readLibraryCols,
   readLibraryPaging,
+  readReaderFit,
+  readReaderLayout,
+  readReaderScrollFit,
   readThumbCols,
   saveAllBooksView,
   saveGroupCardCols,
   saveLibraryCols,
   saveLibraryPaging,
+  saveReaderFit,
+  saveReaderLayout,
+  saveReaderScrollFit,
   saveThumbCols,
 } from "./prefs"
 
@@ -129,5 +141,35 @@ describe("library paging preference", () => {
     expect(readLibraryPaging()).toBe("paged")
     saveLibraryPaging("infinite")
     expect(readLibraryPaging()).toBe("infinite")
+  })
+})
+
+describe("reader defaults", () => {
+  it("默认自动布局、整页适配、适宽滚动", () => {
+    expect(parseReaderLayout(null)).toBe("auto")
+    expect(parseReaderLayout("scroll")).toBe("scroll")
+    expect(parseReaderLayout("bogus")).toBe("auto")
+    expect(parseReaderFit(null)).toBe("page")
+    expect(parseReaderFit("height")).toBe("height")
+    expect(parseReaderScrollFit(null)).toBe("width")
+    expect(parseReaderScrollFit("page")).toBe("page")
+  })
+
+  it("读写阅读默认设置", () => {
+    expect(readReaderLayout()).toBe("auto")
+    saveReaderLayout("double")
+    expect(window.localStorage.getItem(READER_LAYOUT_KEY)).toBe("double")
+    expect(readReaderLayout()).toBe("double")
+    saveReaderLayout("auto")
+
+    expect(readReaderFit()).toBe("page")
+    saveReaderFit("width")
+    expect(window.localStorage.getItem(READER_FIT_KEY)).toBe("width")
+    expect(readReaderFit()).toBe("width")
+
+    expect(readReaderScrollFit()).toBe("width")
+    saveReaderScrollFit("height")
+    expect(window.localStorage.getItem(READER_SCROLL_FIT_KEY)).toBe("height")
+    expect(readReaderScrollFit()).toBe("height")
   })
 })

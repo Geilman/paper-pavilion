@@ -143,3 +143,81 @@ export function saveLibraryPaging(paging: LibraryPaging) {
     // Persisting is best-effort; the current selection still applies.
   }
 }
+
+export const READER_LAYOUT_KEY = "paper-pavilion:reader-layout"
+export const READER_FIT_KEY = "paper-pavilion:reader-fit"
+export const READER_SCROLL_FIT_KEY = "paper-pavilion:scroll-fit"
+
+export type ReaderLayout = "auto" | "single" | "double" | "scroll"
+export type ReaderFit = "page" | "width" | "height" | "original"
+export type ReaderScrollFit = "width" | "height" | "page"
+
+export const DEFAULT_READER_LAYOUT: ReaderLayout = "auto"
+export const DEFAULT_READER_FIT: ReaderFit = "page"
+export const DEFAULT_READER_SCROLL_FIT: ReaderScrollFit = "width"
+
+export function parseReaderLayout(raw: string | null | undefined): ReaderLayout {
+  return raw === "single" || raw === "double" || raw === "scroll" || raw === "auto"
+    ? raw
+    : DEFAULT_READER_LAYOUT
+}
+
+export function parseReaderFit(raw: string | null | undefined): ReaderFit {
+  return raw === "page" || raw === "width" || raw === "height" || raw === "original"
+    ? raw
+    : DEFAULT_READER_FIT
+}
+
+export function parseReaderScrollFit(raw: string | null | undefined): ReaderScrollFit {
+  return raw === "width" || raw === "height" || raw === "page"
+    ? raw
+    : DEFAULT_READER_SCROLL_FIT
+}
+
+export function readReaderLayout(): ReaderLayout {
+  try {
+    return parseReaderLayout(window.localStorage.getItem(READER_LAYOUT_KEY))
+  } catch {
+    return DEFAULT_READER_LAYOUT
+  }
+}
+
+export function saveReaderLayout(layout: ReaderLayout) {
+  try {
+    window.localStorage.setItem(READER_LAYOUT_KEY, layout)
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
+
+export function readReaderFit(): ReaderFit {
+  try {
+    return parseReaderFit(window.localStorage.getItem(READER_FIT_KEY))
+  } catch {
+    return DEFAULT_READER_FIT
+  }
+}
+
+export function saveReaderFit(fit: ReaderFit) {
+  try {
+    window.localStorage.setItem(READER_FIT_KEY, fit)
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
+
+export function readReaderScrollFit(): ReaderScrollFit {
+  try {
+    return parseReaderScrollFit(window.localStorage.getItem(READER_SCROLL_FIT_KEY))
+  } catch {
+    return DEFAULT_READER_SCROLL_FIT
+  }
+}
+
+export function saveReaderScrollFit(fit: ReaderScrollFit) {
+  try {
+    window.localStorage.setItem(READER_SCROLL_FIT_KEY, fit)
+  } catch {
+    // Persisting is best-effort; the current selection still applies.
+  }
+}
