@@ -56,15 +56,23 @@
 @layer base {
   html {
     overflow-x: clip;
+    min-height: 100%;
     background-color: var(--color-paper);
     color: var(--color-ink);
   }
 
   body {
-    background-color: transparent;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: var(--color-paper);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    position: relative;
+    z-index: 1;
   }
 
   button,
@@ -79,7 +87,7 @@
     content: "";
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: 0;
     pointer-events: none;
     background-image:
       linear-gradient(var(--grid-line) 1px, transparent 1px),
