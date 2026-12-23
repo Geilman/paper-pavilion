@@ -95,10 +95,10 @@ export default function Layout() {
       />
       <div className="relative z-10 mx-auto w-full max-w-[1380px] px-4 pb-14 pt-5 sm:px-8 sm:pb-[72px] sm:pt-11">
         <header
-          className={`relative z-20 mb-5 flex items-center justify-between ${
+          className={`relative z-20 mb-5 ${
             isHome
-              ? "flex-wrap gap-x-4 gap-y-3"
-              : "flex-nowrap gap-2"
+              ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:justify-between"
+              : "flex flex-nowrap items-center justify-between gap-2"
           } sm:mb-6 sm:flex-wrap sm:gap-x-6 sm:gap-y-4`}
         >
           {isBookDetail || isAuthorPage ? (
@@ -148,7 +148,7 @@ export default function Layout() {
               )}
             </nav>
           ) : (
-            <div className="flex min-w-0 items-baseline gap-3">
+            <div className="col-start-1 row-start-1 flex min-w-0 items-baseline gap-3 sm:col-auto sm:row-auto">
               <Link
                 to="/"
                 className="shrink-0 font-display text-2xl tracking-[0.06em] text-ink"
@@ -172,10 +172,16 @@ export default function Layout() {
             </div>
           )}
 
-          <div className={`flex items-center justify-end gap-2.5 ${isHome ? "w-full flex-wrap sm:w-auto" : "shrink-0"}`}>
+          <div
+            className={
+              isHome
+                ? "contents sm:flex sm:items-center sm:justify-end sm:gap-2.5"
+                : "flex shrink-0 items-center justify-end gap-2.5"
+            }
+          >
             {isHome && (
               <div
-                className="inline-flex items-center rounded-full border border-ink/15 bg-paper-deep p-[3px]"
+                className="col-span-2 row-start-2 inline-flex w-fit items-center rounded-full border border-ink/15 bg-paper-deep p-[3px] sm:col-auto sm:row-auto"
                 role="group"
                 aria-label="视图切换"
               >
@@ -219,7 +225,7 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={leaveSettings}
-                className={ICON_BUTTON}
+                className={`${ICON_BUTTON} col-start-2 row-start-1 justify-self-end sm:col-auto sm:row-auto sm:justify-self-auto`}
                 aria-label="返回"
                 title="返回"
               >
@@ -238,7 +244,12 @@ export default function Layout() {
                 </svg>
               </button>
             ) : (
-              <Link to="/settings" className={ICON_BUTTON} aria-label="设置" title="设置">
+              <Link
+                to="/settings"
+                className={`${ICON_BUTTON} col-start-2 row-start-1 justify-self-end sm:col-auto sm:row-auto sm:justify-self-auto`}
+                aria-label="设置"
+                title="设置"
+              >
                 <svg
                   viewBox="0 0 24 24"
                   className="h-[18px] w-[18px] sm:h-5 sm:w-5"
