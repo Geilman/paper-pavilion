@@ -202,7 +202,7 @@ export default function BookDetail() {
   const title = book.title || book.filename
   const pinnedTags = [
     ...(book.uncensored
-      ? [{ label: "无修正", className: "bg-red-600 text-white" }]
+      ? [{ label: "无修正", className: "bg-red-800 text-red-50" }]
       : []),
     ...(book.language
       ? [{ label: languageLabel(book.language), className: "bg-seal text-[#0e0e10]" }]
@@ -361,7 +361,7 @@ export default function BookDetail() {
               type="button"
               onClick={() => setEditing(true)}
               disabled={writePending}
-              className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
+              className="rounded-full border border-seal/30 px-3 py-1 text-xs text-seal transition hover:bg-seal/10 disabled:opacity-50"
             >
               编辑元数据
             </button>
