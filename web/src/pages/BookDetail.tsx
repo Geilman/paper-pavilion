@@ -223,7 +223,7 @@ export default function BookDetail() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <section className="min-w-0">
         <div className="min-w-0">
           <h1 className="break-words font-display text-2xl leading-tight sm:text-3xl">
