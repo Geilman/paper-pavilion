@@ -214,38 +214,24 @@ export default function BookDetail() {
   return (
     <div className="space-y-8">
       <section className="min-w-0">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="break-words font-display text-2xl leading-tight sm:text-3xl">
-              {title}
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              disabled={writePending}
-              className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
-            >
-              编辑信息
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTrashError(null)
-                setTrashOpen(true)
-              }}
-              disabled={writePending}
-              className="rounded-full border border-red-700/25 px-3 py-1 text-xs text-red-700 transition hover:bg-red-700/10 disabled:opacity-50 dark:border-red-300/25 dark:text-red-300 dark:hover:bg-red-300/10"
-            >
-              移入回收站
-            </button>
-          </div>
+        <div className="min-w-0">
+          <h1 className="break-words font-display text-2xl leading-tight sm:text-3xl">
+            {title}
+          </h1>
         </div>
-        {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
 
         <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-2 rounded-2xl border border-ink/15 bg-paper-deep/55 p-4 text-sm shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:grid-cols-2 sm:p-5">
-          <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
+          <InfoRow
+            label="作者"
+            value={
+              <Link
+                to={authorPath(book.author)}
+                className="transition hover:text-seal hover:underline"
+              >
+                {formatAuthorName(book.author || "未知作者")}
+              </Link>
+            }
+          />
           <InfoRow
             label="评分"
             value={
@@ -261,12 +247,15 @@ export default function BookDetail() {
               </span>
             }
           />
+          <InfoRow label="英文标题" value={book.englishTitle || "未填写"} />
           <InfoRow label="语言" value={languageLabel(book.language)} />
           <InfoRow label="无修正" value={book.uncensored ? "是" : "否"} />
           <InfoRow label="收录时间" value={formatDate(book.addedAt)} />
           <InfoRow label="更新时间" value={formatDate(book.mtime)} />
+          <InfoRow label="文件大小" value={formatBytes(book.size)} />
           <InfoRow
             label="文件名称"
+            wide
             value={
               <a
                 href={downloadUrl(bookId)}
@@ -279,20 +268,9 @@ export default function BookDetail() {
             }
             mono
           />
-          <InfoRow label="文件大小" value={formatBytes(book.size)} />
-          <InfoRow
-            label="作者"
-            value={
-              <Link
-                to={authorPath(book.author)}
-                className="transition hover:text-seal hover:underline"
-              >
-                {formatAuthorName(book.author || "未知作者")}
-              </Link>
-            }
-          />
           <InfoRow
             label="标签"
+            wide
             value={
               book.tags.length > 0 ? (
                 <span className="flex flex-wrap gap-1.5">
@@ -314,11 +292,12 @@ export default function BookDetail() {
           {book.volume && <InfoRow label="卷号" value={book.volume} />}
           {book.note && <InfoRow label="备注" value={book.note} />}
         </dl>
+        {actionError && <p className="mt-2 text-xs text-seal">{actionError}</p>}
 
       </section>
 
       <section ref={gridRef} aria-label="页面缩略图" className="scroll-mt-20">
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             {/* Narrow screens keep the 3-column grid: 6/8/10 columns would shrink
                 each thumbnail below a comfortable tap target, so hide the control. */}
@@ -345,6 +324,27 @@ export default function BookDetail() {
               ))}
             </div>
             <span className="text-xs tabular-nums text-ink-soft">共 {book.pageCount} 页</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              disabled={writePending}
+              className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-[#0e0e10] transition hover:opacity-90 disabled:opacity-50"
+            >
+              编辑元数据
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTrashError(null)
+                setTrashOpen(true)
+              }}
+              disabled={writePending}
+              className="rounded-full border border-red-700/25 px-3 py-1 text-xs text-red-700 transition hover:bg-red-700/10 disabled:opacity-50 dark:border-red-300/25 dark:text-red-300 dark:hover:bg-red-300/10"
+            >
+              移入回收站
+            </button>
           </div>
         </div>
 
@@ -605,9 +605,23 @@ function PageThumb({
   )
 }
 
-function InfoRow({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
+function InfoRow({
+  label,
+  value,
+  mono = false,
+  wide = false,
+}: {
+  label: string
+  value: ReactNode
+  mono?: boolean
+  wide?: boolean
+}) {
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-4 border-b border-ink/15 py-1.5 sm:justify-start">
+    <div
+      className={`flex min-w-0 items-baseline justify-between gap-4 border-b border-ink/15 py-1.5 sm:justify-start ${
+        wide ? "sm:col-span-2" : ""
+      }`}
+    >
       <dt className="w-28 shrink-0 whitespace-nowrap text-ink-soft">{label}</dt>
       <dd className={`min-w-0 break-words ${mono ? "font-mono text-xs" : ""}`}>{value}</dd>
     </div>

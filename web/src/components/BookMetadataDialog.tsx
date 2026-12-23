@@ -116,7 +116,7 @@ export default function BookMetadataDialog({ book, onClose, onSaved }: BookMetad
     <>
     {!coverOpen && (
     <Dialog
-      title="编辑信息"
+      title="编辑元数据"
       onClose={onClose}
       dismissable={!mutation.isPending}
       wide
